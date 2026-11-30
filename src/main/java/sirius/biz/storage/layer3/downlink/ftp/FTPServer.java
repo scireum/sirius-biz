@@ -238,6 +238,16 @@ public class FTPServer implements Startable, Stoppable, AdditionalRolesProvider 
         return Strings.isFilled(keystore);
     }
 
+    /**
+     * Returns if only implicit FTP over TLS is accepted, i.e. unencrypted connections and explicit TLS are rejected.
+     *
+     * @return <tt>true</tt> if TLS is enabled and forced, <tt>false</tt> otherwise
+     */
+    public boolean forcedTLS() {
+        // without a keystore, setupSSL is skipped and forceSSL has no effect
+        return enabledTLS() && forceSSL;
+    }
+
     @Override
     public void addAdditionalRoles(UserAccount<?, ?> user, Consumer<String> roleConsumer) {
         if (ftpPort > 0) {

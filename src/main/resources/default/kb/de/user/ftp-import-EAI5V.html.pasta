@@ -10,7 +10,7 @@
                 <k:tocLink link="#ssh">SSH</k:tocLink>
             </t:permission>
             <t:permission permission="ftp-server-enabled">
-                <k:tocLink link="#ftp">FTP</k:tocLink>
+                <k:tocLink link="#ftp">FTPS</k:tocLink>
             </t:permission>
             <k:tocLink link="#username-permissions">Benutzername und Berechtigungen</k:tocLink>
             <k:tocLink link="#directory-structure">Ordnerstruktur auf dem Upload-Server</k:tocLink>
@@ -25,10 +25,10 @@
         <p>
             Sie können Dateien per
             <i:if test="ftpEnabled && sshEnabled">
-                FTP oder SSH-Upload
+                FTPS oder SSH-Upload
             </i:if>
             <i:if test="ftpEnabled && !sshEnabled">
-                FTP-Upload
+                FTPS-Upload
             </i:if>
             <i:if test="!ftpEnabled && sshEnabled">
                 SSH-Upload
@@ -54,21 +54,31 @@
     </t:permission>
     <t:permission permission="ftp-server-enabled">
         <i:local name="ftpServer" value="@part(sirius.biz.storage.layer3.downlink.ftp.FTPServer.class)"/>
-        <k:section heading="FTP" anchor="ftp">
+        <k:section heading="FTPS" anchor="ftp">
             <p>
                 Host: <k:inlineCode>@ftpServer.computeExternalHost()</k:inlineCode>
                 <br>
                 Port: <k:inlineCode>@ftpServer.computeExternalPort()</k:inlineCode>
             </p>
             <i:if test="ftpServer.enabledTLS()">
+                <i:if test="ftpServer.forcedTLS()">
+                    <p>
+                        Es werden ausschließlich verschlüsselte Verbindungen über implizites FTP mit TLS (FTPS)
+                        unterstützt. Wählen Sie dazu in Ihrer Client-Software die Verschlüsselung
+                        "Implizites FTP über TLS". Unverschlüsseltes FTP sowie explizites FTP über TLS sind nicht
+                        möglich.
+                    </p>
+                    <i:else>
+                        <p>
+                            FTP über TLS (auch FTPS oder FTP verschlüsselt mit TLS) ist aktiv und wird empfohlen.
+                            Wählen Sie dazu in Ihrer Client-Software die Verschlüsselung "Explizites FTP über TLS".
+                        </p>
+                    </i:else>
+                </i:if>
                 <p>
-                    FTP über TLS (auch FTPS oder FTP verschlüsselt mit TLS) ist aktiv und wird dadurch empfohlen.
-                </p>
-                <p>
-                    <b>Hinweis:</b> Es sind Einschränkungen bekannt bei der Verwendung von FTP-SSL mit der
+                    <b>Hinweis:</b> Es sind Einschränkungen bekannt bei der Verwendung von FTPS mit der
                     Client-Software FileZilla (TLS-Warnung vom Server). Für andere Client-Software wie z.B. CyberDuck
-                    sind diese Einschränkungen nicht bekannt. FTP ohne SSL (nicht empfohlen) funktioniert auch mit
-                    FileZilla.
+                    sind diese Einschränkungen nicht bekannt. Alternativ kann SFTP verwendet werden, sofern verfügbar.
                 </p>
             </i:if>
         </k:section>
@@ -105,7 +115,7 @@
     <k:section heading="Verarbeitungsjob per Upload starten" anchor="start-processing">
         <p>
             Alle Verarbeitungsjobs, die Dateien annehmen, können automatisch, d.h. ohne Durchführung von weiteren
-            Schritten in der Verwaltungsoberfläche gestartet werden. Dafür muss eine Datei per FTP-Upload bereitgestellt
+            Schritten in der Verwaltungsoberfläche gestartet werden. Dafür muss eine Datei auf den Upload-Server hochgeladen
             werden. Die notwendigen Parameter werden dabei über eine sogenannte Vorlage vordefiniert.
         </p>
         <p>
@@ -120,7 +130,7 @@
                 geben Sie Ihrer Vorlage einen Namen.
             </li>
             <li>
-                Verbinden Sie sich nun wie oben beschrieben mit dem FTP-Server.
+                Verbinden Sie sich nun wie oben beschrieben mit dem Upload-Server.
             </li>
             <li>
                 Legen Sie die zu verarbeitende Datei in der Ordnerstruktur unter
