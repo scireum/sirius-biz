@@ -10,7 +10,7 @@
                 <k:tocLink link="#ssh">SSH</k:tocLink>
             </t:permission>
             <t:permission permission="ftp-server-enabled">
-                <k:tocLink link="#ftp">FTPS</k:tocLink>
+                <k:tocLink link="#ftp">FTP</k:tocLink>
             </t:permission>
             <k:tocLink link="#username-permissions">Benutzername und Berechtigungen</k:tocLink>
             <k:tocLink link="#directory-structure">Ordnerstruktur auf dem Upload-Server</k:tocLink>
@@ -25,10 +25,10 @@
         <p>
             Sie können Dateien per
             <i:if test="ftpEnabled && sshEnabled">
-                FTPS oder SSH-Upload
+                FTP oder SSH-Upload
             </i:if>
             <i:if test="ftpEnabled && !sshEnabled">
-                FTPS-Upload
+                FTP-Upload
             </i:if>
             <i:if test="!ftpEnabled && sshEnabled">
                 SSH-Upload
@@ -54,7 +54,7 @@
     </t:permission>
     <t:permission permission="ftp-server-enabled">
         <i:local name="ftpServer" value="@part(sirius.biz.storage.layer3.downlink.ftp.FTPServer.class)"/>
-        <k:section heading="FTPS" anchor="ftp">
+        <k:section heading="FTP" anchor="ftp">
             <p>
                 Host: <k:inlineCode>@ftpServer.computeExternalHost()</k:inlineCode>
                 <br>
@@ -65,8 +65,9 @@
                     <p>
                         Es werden ausschließlich verschlüsselte Verbindungen über implizites FTP mit TLS (FTPS)
                         unterstützt. Wählen Sie dazu in Ihrer Client-Software die Verschlüsselung
-                        "Implizites FTP über TLS". Unverschlüsseltes FTP sowie explizites FTP über TLS sind nicht
-                        möglich.
+                        "Implizites FTP über TLS" und tragen Sie den oben angegebenen Port ein, auch wenn Ihr Client
+                        standardmäßig einen anderen Port (meist 990) vorschlägt. Unverschlüsseltes FTP sowie explizites
+                        FTP über TLS sind nicht möglich.
                     </p>
                     <i:else>
                         <p>
