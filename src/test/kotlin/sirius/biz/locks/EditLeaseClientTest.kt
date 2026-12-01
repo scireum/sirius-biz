@@ -293,6 +293,19 @@ class EditLeaseClientTest {
     }
 
     @Test
+    fun `a disposed client stays disposed when the page is restored from the back-forward cache`() {
+        browser = Browser()
+        browser.startLease()
+        browser.js("lease.dispose()")
+        assertEquals("release", browser.answer("FREE"))
+
+        browser.js("fire(window, 'pageshow', {persisted: true})")
+
+        assertEquals("", browser.pending(), "a closed editor must not acquire the lease again")
+        assertEquals(0, browser.js("timers.length").asInt())
+    }
+
+    @Test
     fun `a disposed client can be started again, acquiring only after its release`() {
         browser = Browser()
         browser.startLease()
@@ -376,7 +389,7 @@ class EditLeaseClientTest {
 
         for (event in listOf("pointerdown", "keydown", "wheel", "scroll")) {
             assertTrue(
-                browser.bool("document.options.$event?.capture === true"),
+                browser.bool("document.fakeListenerOptions.$event?.capture === true"),
                 "$event must be observed in the capture phase"
             )
             browser.advanceAnswering(5 * 60_000)
@@ -849,24 +862,28 @@ class EditLeaseClientTest {
 
             function eventTarget() {
                 return {
-                    listeners: {},
-                    options: {},
+                    // Unusual names: the window is the global object, so these must not shadow a stray free
+                    // reference in the script, which would throw a ReferenceError in a browser.
+                    fakeListeners: {},
+                    fakeListenerOptions: {},
                     addEventListener(type, listener, options) {
-                        (this.listeners[type] ||= new Set()).add(listener);
-                        this.options[type] = options;
+                        (this.fakeListeners[type] ||= new Set()).add(listener);
+                        this.fakeListenerOptions[type] = options;
                     },
                     removeEventListener(type, listener) {
-                        this.listeners[type]?.delete(listener);
+                        this.fakeListeners[type]?.delete(listener);
                     }
                 };
             }
-            var window = eventTarget();
+            // As in a browser, the window is the global object, so the script may address it as globalThis.
+            var window = globalThis;
+            Object.assign(window, eventTarget());
             window.sirius = {};
             var sirius = window.sirius;
             var document = eventTarget();
             document.visibilityState = 'visible';
             function fire(target, type, event = {}) {
-                [...(target.listeners[type] || [])].forEach(listener => listener(event));
+                [...(target.fakeListeners[type] || [])].forEach(listener => listener(event));
             }
 
             class URLSearchParams {
