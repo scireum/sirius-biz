@@ -169,6 +169,43 @@ class EditLeaseClientTest {
     }
 
     @Test
+    fun `a forgotten page stops retrying the acquire during an outage and goes idle`() {
+        browser = Browser()
+        browser.startLease()
+
+        repeat(25) {
+            browser.advance(30_000)
+            while (browser.pending().isNotEmpty()) {
+                browser.fail()
+            }
+        }
+        assertEquals("idle", browser.state())
+        assertTrue(browser.bool("actionsSince(0).includes('release')"), "an acquire may have been granted unseen")
+
+        browser.js("requestsBefore = api.requests.length")
+        browser.advanceAnswering(5 * 60_000, "FREE")
+        assertFalse(
+            browser.bool("actionsSince(requestsBefore).includes('acquire')"),
+            "the lease must only be taken back via resume()"
+        )
+        assertEquals("idle", browser.state())
+        assertEquals(0, browser.reloads())
+    }
+
+    @Test
+    fun `an answer reporting the lease as free is retried instead of offering a takeover`() {
+        browser = Browser()
+        browser.startLease("FREE")
+
+        assertEquals("acquiring", browser.state())
+        assertFalse(browser.bool("lease.isHeldByOther()"), "nobody holds the lease")
+        browser.advance(30_000)
+        assertEquals("acquire", browser.answer("HELD"))
+        assertEquals("editing", browser.state())
+        assertEquals(1, browser.reloads(), "the content must be reloaded once the lease is held")
+    }
+
+    @Test
     fun `a lease which expired meanwhile is taken back and reloaded`() {
         browser = Browser()
         browser.startLease()
@@ -290,6 +327,24 @@ class EditLeaseClientTest {
         assertEquals("release", browser.pending())
         assertEquals(0, browser.js("api.releases").asInt(), "no beacon, which could overtake a later acquire")
         assertEquals(0, browser.js("timers.length").asInt())
+    }
+
+    @Test
+    fun `starting a running client again drops the answers of requests in flight`() {
+        browser = Browser()
+        browser.startLease()
+        browser.goIdle()
+        browser.advance(30_000)
+        assertEquals("heartbeat", browser.pending())
+
+        browser.js("lease.start()")
+        assertEquals("heartbeat", browser.answer("FREE"))
+        browser.advance(30_000)
+
+        assertEquals("acquire", browser.answer("HELD"))
+        assertEquals("", browser.pending(), "the answer of the idle check must not schedule a second acquire")
+        assertEquals("editing", browser.state())
+        assertEquals(0, browser.reloads())
     }
 
     @Test
@@ -597,6 +652,22 @@ class EditLeaseClientTest {
         browser.js("fire(document, 'pointerdown')")
         assertEquals("", browser.pending(), "activity only restarts paused checks")
         assertEquals("idle", browser.state())
+    }
+
+    @Test
+    fun `a release announced by another page does not restart the paused checks of an idle page`() {
+        browser = Browser()
+        browser.startLease()
+        browser.goIdle()
+        browser.advanceAnswering(15 * 60_000, "FREE")
+        assertEquals("", browser.pending())
+
+        browser.js("api.listeners.released()")
+        browser.advance(60_000)
+        assertEquals("", browser.pending(), "also a page which never held the lease announces a release when closed")
+
+        browser.js("fire(document, 'pointerdown')")
+        assertEquals("heartbeat", browser.pending())
     }
 
     @Test
