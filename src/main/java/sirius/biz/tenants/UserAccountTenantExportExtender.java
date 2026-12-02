@@ -30,7 +30,7 @@ import java.util.function.Function;
  * These fields contain the account number and the name of the tenant the exported user belongs to. As these values
  * are not stored in the user account itself, they are resolved via the tenant cache.
  */
-@Register
+@Register(framework = Tenants.FRAMEWORK_TENANTS)
 public class UserAccountTenantExportExtender implements EntityImportHandlerExtender {
 
     /**
