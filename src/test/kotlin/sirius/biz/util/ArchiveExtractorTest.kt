@@ -89,6 +89,28 @@ class ArchiveExtractorTest {
         assertEquals(names.toSet(), extractNames(archive))
     }
 
+    @ValueSource(strings = ["Angebot – Bäcker.pdf", "Bäcker 100 €.pdf", "Bäcker 2020–2024.pdf"])
+    @ParameterizedTest
+    fun `ZIP with Windows file names keeps its letters if a name contains typographic characters`(name: String) {
+        // CP1252 places dashes and the euro sign where the DOS charset has its accented letters. Standing apart from
+        // letters, they must not be taken as evidence for the DOS charset, which would turn the name into
+        // "Angebot û Bõcker.pdf". The typographic character itself is not available in ISO-8859-1 and remains
+        // unreadable, as it has always been.
+        val archive = zip(listOf(name.toByteArray(charset("windows-1252")) to false))
+
+        val extractedName = extractNames(archive).single()
+
+        assertTrue { extractedName.contains("Bäcker") }
+    }
+
+    @ValueSource(strings = ["Öl.txt", "Über uns.txt", "Menü.txt", "Ää.txt"])
+    @ParameterizedTest
+    fun `ZIP with DOS file names is detected by a single accented letter at the edge of a word`(name: String) {
+        val archive = zip(listOf(name.toByteArray(charset("IBM850")) to false))
+
+        assertEquals(setOf(name), extractNames(archive))
+    }
+
     @Test
     fun `ZIP which mixes DOS and UTF-8 file names is extracted with its original file names`() {
         // 7-Zip only stores a name as UTF-8 if the DOS charset cannot represent it. Such names must not be taken

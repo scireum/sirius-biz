@@ -294,13 +294,15 @@ public class ArchiveExtractor {
      * Such an archive does not tell its charset. In practice, it is either the DOS charset of the system which
      * created it, as used by the Windows Explorer and most tools on Windows, or its Windows charset. For Western
      * European systems, these are {@link #DOS_CHARSET CP850} and CP1252, where the latter is read as ISO-8859-1, as
-     * both agree on all letters.
+     * both agree on all bytes from <tt>0xA0</tt> on and thus on nearly all letters.
      * <p>
      * ISO-8859-1 remains the default, so that an archive which has been read correctly so far keeps its names. The
      * DOS charset is only used if the names give more evidence for it than against it:
      * <ul>
-     * <li>A byte in the range of <tt>0x80</tt> to <tt>0x9F</tt> speaks for the DOS charset, which places most of its
-     * accented letters there. In ISO-8859-1, these are control characters which do not appear in file names.</li>
+     * <li>A byte in the range of <tt>0x80</tt> to <tt>0x9F</tt> which is next to a letter speaks for the DOS charset,
+     * which places most of its accented letters there. In ISO-8859-1, these are control characters which do not
+     * appear in file names. CP1252 uses this range for typographic characters like dashes or the euro sign, and a few
+     * rare letters. As these mostly stand apart from letters, a byte without a letter next to it is ignored.</li>
      * <li>A byte which is a letter in ISO-8859-1 but a graphical symbol in the DOS charset speaks against it.</li>
      * </ul>
      * A byte which is a letter in both charsets tells nothing. Names which are stored as UTF-8 by an archive which
@@ -333,7 +335,9 @@ public class ArchiveExtractor {
                         // ISO-8859-1 maps each byte to the character with the same code
                         char rawByte = latinName.charAt(index);
                         if (rawByte >= 0x80 && rawByte <= 0x9F) {
-                            evidenceForDos++;
+                            if (isNextToLetter(latinName, dosName, index)) {
+                                evidenceForDos++;
+                            }
                         } else if (rawByte > 0x9F && Character.isLetter(rawByte) && !Character.isLetter(dosName.charAt(
                                 index))) {
                             evidenceAgainstDos++;
@@ -348,6 +352,27 @@ public class ArchiveExtractor {
         }
 
         return evidenceForDos > evidenceAgainstDos ? dosCharset : StandardCharsets.ISO_8859_1;
+    }
+
+    /**
+     * Determines if the character at the given index of a file name has a letter next to it.
+     * <p>
+     * As the charset of the name is yet unknown, a neighbor counts as letter if it is one in either reading.
+     *
+     * @param latinName the name as decoded with ISO-8859-1
+     * @param dosName   the same name as decoded with the DOS charset
+     * @param index     the index of the character to inspect
+     * @return <tt>true</tt> if the preceding or the following character is a letter, <tt>false</tt> otherwise
+     */
+    private boolean isNextToLetter(String latinName, String dosName, int index) {
+        return isLetterInEitherName(latinName, dosName, index - 1) || isLetterInEitherName(latinName,
+                                                                                           dosName,
+                                                                                           index + 1);
+    }
+
+    private boolean isLetterInEitherName(String latinName, String dosName, int index) {
+        return index >= 0 && index < latinName.length() && (Character.isLetter(latinName.charAt(index))
+                                                            || Character.isLetter(dosName.charAt(index)));
     }
 
     private void extractZipEntriesFromZipFile(Predicate<String> filter,
