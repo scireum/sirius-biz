@@ -23,6 +23,8 @@ import sirius.kernel.health.HandledException
 import sirius.web.http.TestRequest
 import java.io.File
 import java.net.URI
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 import java.util.EnumSet
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -360,6 +362,16 @@ class VirtualFileSystemTest {
 
         assertTrue { File(localDirectory, "inside.txt").exists() }
         assertFalse { File("inside.txt").exists() }
+    }
+
+    @Test
+    fun `the web interface moves the other files of a selection which contains a missing file`() {
+        val paths = listOf("$DIRECTORY/missing.txt", "$DIRECTORY/inside.txt")
+
+        val response = postRequest("/fs/move/multiple", "paths" to paths, "newParent" to "$DIRECTORY/sub")
+
+        assertTrue { File(localDirectory, "sub/inside.txt").exists() }
+        assertEquals("/fs?path=$DIRECTORY", URLDecoder.decode(response.redirectUrl, StandardCharsets.UTF_8))
     }
 
     @BeforeEach

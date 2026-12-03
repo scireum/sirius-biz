@@ -440,12 +440,13 @@ public class VirtualFileSystemController extends BizController {
                 // An invalid path must only fail its own file, and not abort after others have been moved
                 VirtualFile file = resolvePath(filePath);
                 VirtualFile newParent = resolvePath(webContext.get("newParent").asString());
-                path.set(parentPath(file));
                 if (!file.exists()) {
-                    webContext.respondWith().redirectToGet("/fs");
+                    // Must not respond here, as the response is sent once all files have been processed
+                    failedMoves.inc();
                     return;
                 }
 
+                path.set(parentPath(file));
                 if (newParent.exists() && newParent.isDirectory()) {
                     if (file.canMove()) {
                         Optional<String> processId = file.transferTo(newParent).move();
