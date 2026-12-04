@@ -95,12 +95,12 @@ public class LocalDirectoryUplink extends ConfigBasedUplink {
     private final Set<String> reportedLinks = ConcurrentHashMap.newKeySet();
 
     protected LocalDirectoryUplink(String id, Function<String, Value> extension, File root) {
-        super(id, extension);
-        this.root = root;
         if (!root.exists() || !root.isDirectory()) {
             throw new IllegalArgumentException(Strings.apply("The given baseDir '%s' isn't an existing directory!",
                                                              root.getAbsolutePath()));
         }
+        super(id, extension);
+        this.root = root;
 
         try {
             this.canonicalRoot = root.getCanonicalFile().toPath();
