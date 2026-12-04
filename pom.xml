@@ -196,12 +196,12 @@
         <dependency>
             <groupId>net.sf.sevenzipjbinding</groupId>
             <artifactId>sevenzipjbinding</artifactId>
-            <version>23.01-2.2</version>
+            <version>26.06-2.3</version>
         </dependency>
         <dependency>
             <groupId>net.sf.sevenzipjbinding</groupId>
             <artifactId>sevenzipjbinding-all-platforms</artifactId>
-            <version>23.01-2.2</version>
+            <version>26.06-2.3</version>
         </dependency>
         <!-- Changelog: https://bitbucket.org/connect2id/nimbus-jose-jwt/src/master/CHANGELOG.txt -->
         <dependency>
