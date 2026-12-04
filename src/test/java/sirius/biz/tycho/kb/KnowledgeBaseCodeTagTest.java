@@ -23,10 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Verifies the markup contract of the {@code k:code} tag which the knowledge base stylesheet and Prettify rely on.
  */
 @ExtendWith(SiriusExtension.class)
-public class KnowledgeBaseCodeTagTest {
+class KnowledgeBaseCodeTagTest {
 
     @Test
-    public void codeBlockCarriesTheKnowledgeBaseClass() throws Exception {
+    void codeBlockCarriesTheKnowledgeBaseClass() throws Exception {
         // "kb-code" is what gives the block its text colour in kb.scss; without it, text Prettify leaves alone keeps
         // the page's dark colour on the dark background.
         assertTrue(render("lang-java").contains("<pre class=\"kb-code prettyprint p-2 lang-java\">"),
@@ -41,7 +41,7 @@ public class KnowledgeBaseCodeTagTest {
                             "lang-none",
                             "lang-Text",
                             "my-class lang-text"})
-    public void plainTextIsExcludedFromHighlighting(String language) throws Exception {
+    void plainTextIsExcludedFromHighlighting(String language) throws Exception {
         // Prettify skips any element marked "nocode"; without it, it guesses a language and colours prose as if it
         // were code, breaking off at the first non-ASCII letter.
         assertTrue(render(language).contains(" nocode\">"), render(language));
@@ -49,7 +49,7 @@ public class KnowledgeBaseCodeTagTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"lang-java", "", "lang-textile", "my-lang-text"})
-    public void otherCodeIsLeftToPrettify(String language) throws Exception {
+    void otherCodeIsLeftToPrettify(String language) throws Exception {
         // A named language is highlighted as such and a block without one is guessed, as before; a class which only
         // contains a plain-text name must not switch the highlighting off.
         assertFalse(render(language).contains("nocode"), render(language));

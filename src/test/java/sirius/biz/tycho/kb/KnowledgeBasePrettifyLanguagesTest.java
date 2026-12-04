@@ -30,10 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * a listed file which is not shipped costs every page naming that language a failing request.
  */
 @ExtendWith(SiriusExtension.class)
-public class KnowledgeBasePrettifyLanguagesTest {
+class KnowledgeBasePrettifyLanguagesTest {
 
     @Test
-    public void listedLanguagesMatchTheShippedLanguageFiles() throws Exception {
+    void listedLanguagesMatchTheShippedLanguageFiles() throws Exception {
         Set<String> shipped = Sirius.getClasspath()
                                     .find(Pattern.compile("assets/libs/prettify/lang-([A-Za-z0-9]+)\\.js"))
                                     .map(match -> match.group(1))
