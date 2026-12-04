@@ -19,6 +19,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /// Tests the [KnowledgeBaseMarkdownRenderer] and verifies that markdown articles are correctly rendered.
+///
+/// References to articles use the code `UNKNOWN`, which names no article (codes are five characters by convention).
+/// Therefore, they render as unresolved regardless of whether another test has already filled the knowledge base.
 @ExtendWith(SiriusExtension.class)
 class KnowledgeBaseMarkdownRendererTest {
 
@@ -312,9 +315,9 @@ class KnowledgeBaseMarkdownRendererTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', textBlock = """
-            <kba:VFLEO>        | fa-solid fa-triangle-exclamation
-            <kba:VFLEO#Basics> | fa-solid fa-triangle-exclamation
-            [`foo`](kba:VFLEO) | <i>foo</i>
+            <kba:UNKNOWN>          | fa-solid fa-triangle-exclamation
+            <kba:UNKNOWN#Basics>   | fa-solid fa-triangle-exclamation
+            [`foo`](kba:UNKNOWN)   | <i>foo</i>
             """)
     void renderDocumentRendersKbaReferencesThroughRefTag(String reference, String expectedHtml) {
         String articleMarkdown = """
@@ -334,7 +337,7 @@ class KnowledgeBaseMarkdownRendererTest {
         String articleMarkdown = """
                 ## References
                 
-                [Artikel zum Thema X](kba:VFLEO#Basics)
+                [Artikel zum Thema X](kba:UNKNOWN#Basics)
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
@@ -349,7 +352,7 @@ class KnowledgeBaseMarkdownRendererTest {
         String articleMarkdown = """
                 ## References
                 
-                [Einleitung im Artikel zum Thema X](kba:VFLEO#Basics)
+                [Einleitung im Artikel zum Thema X](kba:UNKNOWN#Basics)
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
@@ -365,7 +368,7 @@ class KnowledgeBaseMarkdownRendererTest {
         String articleMarkdown = """
                 ## References
                 
-                [<script>alert('x')</script>](kba:VFLEO)
+                [<script>alert('x')</script>](kba:UNKNOWN)
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
