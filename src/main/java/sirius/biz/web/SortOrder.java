@@ -17,8 +17,7 @@ import java.util.Arrays;
  * Represents the supported directions for table sorting.
  */
 public enum SortOrder {
-    ASC("asc"),
-    DESC("desc");
+    ASC("asc"), DESC("desc");
 
     /**
      * Contains the canonical request and storage parameter value for this sort direction.

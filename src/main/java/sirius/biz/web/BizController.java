@@ -705,8 +705,9 @@ public class BizController extends BasicController {
         }
 
         String authority = Strings.split(baseUrl, "://").getSecond();
-        return Strings.isFilled(authority) && (url.startsWith("https://" + authority + "/")
-                                               || url.startsWith("http://" + authority + "/"));
+        return Strings.isFilled(authority) && (url.startsWith("https://" + authority + "/") || url.startsWith("http://"
+                                                                                                              + authority
+                                                                                                              + "/"));
     }
 
     /**
