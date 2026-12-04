@@ -169,6 +169,43 @@ class EditLeaseClientTest {
     }
 
     @Test
+    fun `a forgotten page stops retrying the acquire during an outage and goes idle`() {
+        browser = Browser()
+        browser.startLease()
+
+        repeat(25) {
+            browser.advance(30_000)
+            while (browser.pending().isNotEmpty()) {
+                browser.fail()
+            }
+        }
+        assertEquals("idle", browser.state())
+        assertTrue(browser.bool("actionsSince(0).includes('release')"), "an acquire may have been granted unseen")
+
+        browser.js("requestsBefore = api.requests.length")
+        browser.advanceAnswering(5 * 60_000, "FREE")
+        assertFalse(
+            browser.bool("actionsSince(requestsBefore).includes('acquire')"),
+            "the lease must only be taken back via resume()"
+        )
+        assertEquals("idle", browser.state())
+        assertEquals(0, browser.reloads())
+    }
+
+    @Test
+    fun `an answer reporting the lease as free is retried instead of offering a takeover`() {
+        browser = Browser()
+        browser.startLease("FREE")
+
+        assertEquals("acquiring", browser.state())
+        assertFalse(browser.bool("lease.isHeldByOther()"), "nobody holds the lease")
+        browser.advance(30_000)
+        assertEquals("acquire", browser.answer("HELD"))
+        assertEquals("editing", browser.state())
+        assertEquals(1, browser.reloads(), "the content must be reloaded once the lease is held")
+    }
+
+    @Test
     fun `a lease which expired meanwhile is taken back and reloaded`() {
         browser = Browser()
         browser.startLease()
@@ -293,6 +330,37 @@ class EditLeaseClientTest {
     }
 
     @Test
+    fun `starting a running client again drops the answers of requests in flight`() {
+        browser = Browser()
+        browser.startLease()
+        browser.goIdle()
+        browser.advance(30_000)
+        assertEquals("heartbeat", browser.pending())
+
+        browser.js("lease.start()")
+        assertEquals("heartbeat", browser.answer("FREE"))
+        browser.advance(30_000)
+
+        assertEquals("acquire", browser.answer("HELD"))
+        assertEquals("", browser.pending(), "the answer of the idle check must not schedule a second acquire")
+        assertEquals("editing", browser.state())
+        assertEquals(0, browser.reloads())
+    }
+
+    @Test
+    fun `a disposed client stays disposed when the page is restored from the back-forward cache`() {
+        browser = Browser()
+        browser.startLease()
+        browser.js("lease.dispose()")
+        assertEquals("release", browser.answer("FREE"))
+
+        browser.js("fire(window, 'pageshow', {persisted: true})")
+
+        assertEquals("", browser.pending(), "a closed editor must not acquire the lease again")
+        assertEquals(0, browser.js("timers.length").asInt())
+    }
+
+    @Test
     fun `a disposed client can be started again, acquiring only after its release`() {
         browser = Browser()
         browser.startLease()
@@ -376,7 +444,7 @@ class EditLeaseClientTest {
 
         for (event in listOf("pointerdown", "keydown", "wheel", "scroll")) {
             assertTrue(
-                browser.bool("document.options.$event?.capture === true"),
+                browser.bool("document.fakeListenerOptions.$event?.capture === true"),
                 "$event must be observed in the capture phase"
             )
             browser.advanceAnswering(5 * 60_000)
@@ -584,6 +652,22 @@ class EditLeaseClientTest {
         browser.js("fire(document, 'pointerdown')")
         assertEquals("", browser.pending(), "activity only restarts paused checks")
         assertEquals("idle", browser.state())
+    }
+
+    @Test
+    fun `a release announced by another page does not restart the paused checks of an idle page`() {
+        browser = Browser()
+        browser.startLease()
+        browser.goIdle()
+        browser.advanceAnswering(15 * 60_000, "FREE")
+        assertEquals("", browser.pending())
+
+        browser.js("api.listeners.released()")
+        browser.advance(60_000)
+        assertEquals("", browser.pending(), "also a page which never held the lease announces a release when closed")
+
+        browser.js("fire(document, 'pointerdown')")
+        assertEquals("heartbeat", browser.pending())
     }
 
     @Test
@@ -849,24 +933,28 @@ class EditLeaseClientTest {
 
             function eventTarget() {
                 return {
-                    listeners: {},
-                    options: {},
+                    // Unusual names: the window is the global object, so these must not shadow a stray free
+                    // reference in the script, which would throw a ReferenceError in a browser.
+                    fakeListeners: {},
+                    fakeListenerOptions: {},
                     addEventListener(type, listener, options) {
-                        (this.listeners[type] ||= new Set()).add(listener);
-                        this.options[type] = options;
+                        (this.fakeListeners[type] ||= new Set()).add(listener);
+                        this.fakeListenerOptions[type] = options;
                     },
                     removeEventListener(type, listener) {
-                        this.listeners[type]?.delete(listener);
+                        this.fakeListeners[type]?.delete(listener);
                     }
                 };
             }
-            var window = eventTarget();
+            // As in a browser, the window is the global object, so the script may address it as globalThis.
+            var window = globalThis;
+            Object.assign(window, eventTarget());
             window.sirius = {};
             var sirius = window.sirius;
             var document = eventTarget();
             document.visibilityState = 'visible';
             function fire(target, type, event = {}) {
-                [...(target.listeners[type] || [])].forEach(listener => listener(event));
+                [...(target.fakeListeners[type] || [])].forEach(listener => listener(event));
             }
 
             class URLSearchParams {

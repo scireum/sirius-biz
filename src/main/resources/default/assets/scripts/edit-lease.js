@@ -34,7 +34,7 @@
  * once instead of with its next poll, and when they changed the object, so a read-only page shows the change at once
  * instead of with its next poll. Changes made in other browsers are still shown with the next poll.
  */
-window.sirius.editLease = (function () {
+globalThis.sirius.editLease = (function () {
     const DEFAULT_IDLE_TIMEOUT_MS = 10 * 60 * 1000;
     const DEFAULT_HEARTBEAT_MS = 30 * 1000;
     // A malformed or sub-second heartbeat interval must never make the setTimeout chain spin.
@@ -43,7 +43,7 @@ window.sirius.editLease = (function () {
     const REQUEST_TIMEOUT_MS = 15 * 1000;
     // Acquire and takeover wait server-side for writes of the previous holder (edit-leases.maxWriteDuration).
     const GRANT_TIMEOUT_MS = 60 * 1000;
-    const GRANT_ACTIONS = ['acquire', 'takeover'];
+    const GRANT_ACTIONS = new Set(['acquire', 'takeover']);
     // A release sent via a beacon is announced before the server processed it: other pages wait a moment before
     // they check the lease, so their acquire does not overtake the release. Long enough for a reloading page to
     // acquire again first, so reloading does not hand the lease to another page of the same user.
@@ -79,6 +79,36 @@ window.sirius.editLease = (function () {
     });
 
     /**
+     * Lifecycle of the page, independent of the lease state (a page may be hidden while idle, and stays idle once it
+     * is restored):
+     * <ul>
+     *     <li><tt>active</tt>: heartbeats are scheduled; also the lifecycle of a client not started yet</li>
+     *     <li><tt>disposed</tt>: dispose() was called, nothing is scheduled until start() is called again</li>
+     *     <li><tt>hidden</tt>: the page was hidden (pagehide), nothing is scheduled until it is restored from the
+     *     back-forward cache, and releases can only be sent via a beacon. A page disposed while hidden stays hidden
+     *     until start() is called again, so a lease granted to an acquire still in flight is released (see
+     *     releaseLateGrant)</li>
+     * </ul>
+     */
+    const LIFECYCLE = Object.freeze({
+        ACTIVE: 'active',
+        DISPOSED: 'disposed',
+        HIDDEN: 'hidden'
+    });
+
+    /**
+     * The lease state of a client, see create().
+     *
+     * @typedef {Object} LeaseState
+     * @property {string} state           one of STATES
+     * @property {number} [since]         only while idle: when the page went idle, or its checks were last restarted,
+     *                                    see IDLE_CHECK_DURATION_MS
+     * @property {boolean} [checksPaused] only while idle: whether the page stopped checking the lease
+     * @property {boolean} [heldByOther]  only while idle: whether the last check found the lease held by another
+     *                                    session
+     */
+
+    /**
      * Creates the server access for a route which invokes EditLeases#handleAction.
      *
      * @param url     the route of the lease endpoint, which has to identify the edited object (e.g.
@@ -95,7 +125,7 @@ window.sirius.editLease = (function () {
         const channelName = CHANNEL_PREFIX + url;
 
         function body(action) {
-            return new URLSearchParams({...(params || {}), action: action, editorSession: editorSession});
+            return new URLSearchParams({...params, action: action, editorSession: editorSession});
         }
 
         /**
@@ -117,7 +147,7 @@ window.sirius.editLease = (function () {
             session: editorSession,
             request: function (action) {
                 // Requests are queued, so a hung request would otherwise block all further lease requests.
-                const timeout = GRANT_ACTIONS.includes(action) ? GRANT_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+                const timeout = GRANT_ACTIONS.has(action) ? GRANT_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
                 return fetch(url, {
                     method: 'POST',
                     body: body(action),
@@ -153,41 +183,110 @@ window.sirius.editLease = (function () {
              * Returns a function which stops listening.
              */
             listen: function (listeners) {
-                if (typeof BroadcastChannel !== 'function') {
-                    return function () {
-                    };
-                }
-                const released = listeners.released || function () {
-                };
-                const changed = listeners.changed || function () {
-                };
-                const channel = new BroadcastChannel(channelName);
-                const delayed = new Set();
-                channel.onmessage = event => {
-                    if (!event.data || event.data.session === editorSession) {
-                        return;
-                    }
-                    if (event.data.type === MESSAGE_CHANGED) {
-                        changed();
-                        return;
-                    }
-                    if (event.data.confirmed) {
-                        released();
-                        return;
-                    }
-                    const timeout = setTimeout(() => {
-                        delayed.delete(timeout);
-                        released();
-                    }, UNCONFIRMED_RELEASE_DELAY_MS);
-                    delayed.add(timeout);
-                };
-                return function () {
-                    channel.close();
-                    delayed.forEach(clearTimeout);
-                    delayed.clear();
-                };
+                return listenToOtherPagesOn(channelName, editorSession, listeners);
             }
         };
+    }
+
+    /**
+     * Listens on the channel of a lease route to the other pages of this browser, see httpApi's <tt>listen</tt>.
+     * <p>
+     * A release which another page announced before the server processed it (sent via a beacon) is only reported
+     * after UNCONFIRMED_RELEASE_DELAY_MS, so an acquire triggered by it does not overtake the release.
+     *
+     * @param {string} channelName   the name of the channel of the lease route
+     * @param {string} editorSession the editor session of this page, whose own messages are ignored
+     * @param {{released?: function(), changed?: function()}} listeners invoked once another page released the lease
+     *                                                                  or changed the object
+     * @returns {function()} stops listening
+     */
+    function listenToOtherPagesOn(channelName, editorSession, listeners) {
+        if (typeof BroadcastChannel !== 'function') {
+            return function () {
+            };
+        }
+        const released = listeners.released || function () {
+        };
+        const changed = listeners.changed || function () {
+        };
+        const channel = new BroadcastChannel(channelName);
+        const delayed = new Set();
+        channel.onmessage = event => {
+            if (!event.data || event.data.session === editorSession) {
+                return;
+            }
+            if (event.data.type === MESSAGE_CHANGED) {
+                changed();
+                return;
+            }
+            if (event.data.confirmed) {
+                released();
+                return;
+            }
+            const timeout = setTimeout(() => {
+                delayed.delete(timeout);
+                released();
+            }, UNCONFIRMED_RELEASE_DELAY_MS);
+            delayed.add(timeout);
+        };
+        return function () {
+            channel.close();
+            delayed.forEach(clearTimeout);
+            delayed.clear();
+        };
+    }
+
+    /**
+     * Creates a lease state other than idle, see idleLease.
+     *
+     * @param {string} state one of STATES except STATES.IDLE
+     * @returns {LeaseState}
+     */
+    function leaseOf(state) {
+        return Object.freeze({state: state});
+    }
+
+    /**
+     * Creates the state of an idle page whose checks (re-)start now.
+     *
+     * @param {boolean} heldByOther whether another session is known to hold the lease
+     * @returns {LeaseState}
+     */
+    function idleLease(heldByOther) {
+        return Object.freeze({
+            state: STATES.IDLE,
+            since: Date.now(),
+            checksPaused: false,
+            heldByOther: heldByOther
+        });
+    }
+
+    /**
+     * Determines if another session holds the lease in the given state, see isHeldByOther().
+     *
+     * @param {LeaseState} someLease the lease state to check
+     * @returns {boolean} whether another session holds the lease in the given state
+     */
+    function isHeldByOtherIn(someLease) {
+        if (someLease.state === STATES.IDLE) {
+            return someLease.heldByOther === true;
+        }
+        return someLease.state === STATES.READ_ONLY;
+    }
+
+    /**
+     * Determines the lease state from an answer to an acquire, takeover or heartbeat of an active page. An answer
+     * reporting the lease as free (e.g. as it expired while an acquire waited for pending writes) is retried on the
+     * acquisition path in tick(), so no takeover is offered for a lease nobody holds.
+     *
+     * @param {{heldByMe: boolean, heldByOther: boolean}} status the answer of the server
+     * @returns {string} one of STATES except STATES.IDLE
+     */
+    function stateOf(status) {
+        if (status.heldByMe) {
+            return STATES.EDITING;
+        }
+        return status.heldByOther ? STATES.READ_ONLY : STATES.ACQUIRING;
     }
 
     /**
@@ -221,8 +320,8 @@ window.sirius.editLease = (function () {
      *                taken over, resumed or re-checked; <tt>onReadOnlyPoll()</tt>: invoked after every poll of a
      *                read-only page which found the lease still held by another session, and whenever another page of
      *                this browser announced a change, so the page can show the changes made by the holder;
-     *                <tt>idleTimeoutMs</tt>: time without pointer, keyboard, wheel or
-     *                scroll activity after which an editing page releases the lease
+     *                <tt>idleTimeoutMs</tt>: time without pointer, keyboard, wheel or scroll activity after which the
+     *                page goes idle, releasing the lease unless read-only
      */
     function create(api, options) {
         options = options || {};
@@ -234,7 +333,14 @@ window.sirius.editLease = (function () {
         };
         const idleTimeoutMs = options.idleTimeoutMs || DEFAULT_IDLE_TIMEOUT_MS;
 
-        let state = STATES.ACQUIRING;
+        /**
+         * Only changed via transition().
+         * @type {LeaseState}
+         */
+        let lease = leaseOf(STATES.ACQUIRING);
+        // Only changed via setLifecycle(). Nothing is scheduled unless active. Starts out active (like the client
+        // before start()), so a dispose() before start() still sends a release.
+        let lifecycle = LIFECYCLE.ACTIVE;
         // Set synchronously by refresh(), i.e. before the rejected request's caller sees the error.
         let pendingRefresh = null;
         let heartbeatMs = DEFAULT_HEARTBEAT_MS;
@@ -245,17 +351,7 @@ window.sirius.editLease = (function () {
         let confirmedAt = 0;
         let timer = null;
         let lastActivity = Date.now();
-        // Set on pagehide and dispose: no further heartbeats are scheduled until a back-forward cache restore.
-        let suspended = false;
-        // Set on pagehide until a back-forward cache restore: releases can then only be sent via a beacon.
-        let hidden = false;
         let queue = Promise.resolve();
-        // Whether the last check of an idle page found the lease held by another session.
-        let idleHeldByOther = false;
-        // When the page went idle, or its checks were last restarted, see IDLE_CHECK_DURATION_MS.
-        let idleSince = 0;
-        // Whether an idle page stopped checking the lease, see IDLE_CHECK_DURATION_MS.
-        let idleChecksPaused = false;
         // Stops listening to other pages, see api.listen.
         let stopListeningToOtherPages = null;
         // Pending refresh of a read-only page after another page announced a change, see onChangedElsewhere.
@@ -264,23 +360,62 @@ window.sirius.editLease = (function () {
         // queued task captures it when it is queued and is skipped, or drops its result, if it changed.
         let generation = 0;
 
-        function setState(newState) {
-            if (state !== newState) {
-                state = newState;
-                if (newState === STATES.IDLE) {
-                    idleSince = Date.now();
-                } else {
-                    idleHeldByOther = false;
-                    idleChecksPaused = false;
-                }
+        function isIdle() {
+            return lease.state === STATES.IDLE;
+        }
+
+        /**
+         * Changes details of an idle page (see idleLease); does nothing unless idle, so they never outlive it.
+         *
+         * @param {{checksPaused?: boolean, heldByOther?: boolean}} changes the details to change
+         */
+        function updateIdle(changes) {
+            if (isIdle()) {
+                transition(Object.freeze({...lease, ...changes}));
+            }
+        }
+
+        /**
+         * Moves to the given lease state, notifying onChange() if getState() or isHeldByOther() changed.
+         * <p>
+         * With <tt>cancel</tt>, the next tick is cancelled and the answers of all requests already issued are dropped
+         * first (see cancelPending). This is up to the caller, not implied by the new state: a task changing the
+         * state while it runs (e.g. a heartbeat finding the lease lost) must not drop its own next answer.
+         *
+         * @param {LeaseState} next  the new lease state
+         * @param {boolean} [cancel] whether to cancel pending work first
+         */
+        function transition(next, cancel) {
+            if (cancel) {
+                cancelPending();
+            }
+            const previous = lease;
+            lease = next;
+            if (previous.state !== next.state || isHeldByOtherIn(previous) !== isHeldByOtherIn(next)) {
                 onChange();
             }
         }
 
-        function setIdleHeldByOther(heldByOther) {
-            if (idleHeldByOther !== heldByOther) {
-                idleHeldByOther = heldByOther;
-                onChange();
+        function isActive() {
+            return lifecycle === LIFECYCLE.ACTIVE;
+        }
+
+        /**
+         * Moves to the given lifecycle: leaving <tt>active</tt> stops heartbeats and drops the answers of all
+         * requests already issued; a hidden page also stops listening to other pages, as an open BroadcastChannel
+         * keeps some browsers from putting the page into the back-forward cache.
+         *
+         * @param {string} next one of LIFECYCLE
+         */
+        function setLifecycle(next) {
+            lifecycle = next;
+            if (next === LIFECYCLE.ACTIVE) {
+                listenToOtherPages();
+                return;
+            }
+            cancelPending();
+            if (next === LIFECYCLE.HIDDEN) {
+                stopListening();
             }
         }
 
@@ -340,21 +475,22 @@ window.sirius.editLease = (function () {
          */
         function expireUnconfirmedLease() {
             const timeoutMs = leaseMs || 3 * heartbeatMs;
-            if (state === STATES.EDITING && Date.now() - confirmedAt >= timeoutMs) {
-                setState(STATES.ACQUIRING);
+            if (lease.state === STATES.EDITING && Date.now() - confirmedAt >= timeoutMs) {
+                // Runs within the failed task: the generation is left as it is, see transition().
+                transition(leaseOf(STATES.ACQUIRING));
             }
         }
 
         function apply(status) {
             heartbeatMs = toMillis(status.heartbeatSeconds, DEFAULT_HEARTBEAT_MS);
             leaseMs = toMillis(status.leaseSeconds, null);
-            setState(status.heldByMe ? STATES.EDITING : STATES.READ_ONLY);
+            transition(leaseOf(stateOf(status)));
             schedule();
         }
 
         function schedule() {
             stop();
-            if (!suspended) {
+            if (isActive()) {
                 timer = setTimeout(tick, heartbeatMs);
             }
         }
@@ -378,39 +514,48 @@ window.sirius.editLease = (function () {
 
         function tick() {
             timer = null;
-            if (state === STATES.ACQUIRING) {
-                // Retried a heartbeat after a failed acquire: the data loaded on start may have changed meanwhile.
-                void requestLease('acquire', status => status.heldByMe);
-                return;
-            }
-            if (state === STATES.IDLE) {
-                if (Date.now() - idleSince >= IDLE_CHECK_DURATION_MS) {
+            if (isIdle()) {
+                if (Date.now() - lease.since >= IDLE_CHECK_DURATION_MS) {
                     // Restarted by checkNow once the page becomes visible or is used again.
-                    idleChecksPaused = true;
+                    updateIdle({checksPaused: true});
                     return;
                 }
                 void enqueue(checkWhileIdle);
                 return;
             }
+            // Also checked while acquiring: a forgotten page must not keep retrying (e.g. during an outage) and take
+            // the lease once the server is back.
             if (Date.now() - lastActivity >= idleTimeoutMs) {
-                const wasEditing = state === STATES.EDITING;
-                // A read-only page knows that another session holds the lease, before its first idle check.
-                idleHeldByOther = state === STATES.READ_ONLY;
-                setState(STATES.IDLE);
-                cancelPending();
-                if (wasEditing) {
-                    void enqueue(async () => {
-                        await send('release');
-                    });
-                }
-                schedule();
+                goIdle();
                 return;
             }
-            if (state === STATES.READ_ONLY) {
+            if (lease.state === STATES.ACQUIRING) {
+                // Retried a heartbeat after a failed acquire: the data loaded on start may have changed meanwhile.
+                void requestLease('acquire', status => status.heldByMe);
+                return;
+            }
+            if (lease.state === STATES.READ_ONLY) {
                 void enqueue(poll);
                 return;
             }
             void enqueue(heartbeat);
+        }
+
+        /**
+         * Pauses an inactive page. Unless read-only, the lease is released: an acquiring page may hold it without
+         * knowing, as an acquire may have been granted although its answer got lost; the server only releases it
+         * for its holder anyway.
+         */
+        function goIdle() {
+            const mayHoldLease = lease.state !== STATES.READ_ONLY;
+            // A read-only page knows that another session holds the lease, before its first idle check.
+            transition(idleLease(!mayHoldLease), true);
+            if (mayHoldLease) {
+                void enqueue(async () => {
+                    await send('release');
+                });
+            }
+            schedule();
         }
 
         /**
@@ -466,19 +611,21 @@ window.sirius.editLease = (function () {
                 }
             }
             heartbeatMs = toMillis(status.heartbeatSeconds, DEFAULT_HEARTBEAT_MS);
-            setIdleHeldByOther(status.heldByOther === true);
+            updateIdle({heldByOther: status.heldByOther === true});
             schedule();
+        }
+
+        function idleChecksPaused() {
+            return isIdle() && lease.checksPaused;
         }
 
         /**
          * Runs the next tick right away instead of waiting for its timer, also restarting the paused checks of an
-         * idle page. Does nothing while a request is in flight (its answer schedules the next tick) or while
-         * suspended.
+         * idle page. Does nothing while a request is in flight (its answer schedules the next tick) or unless active.
          */
         function checkNow() {
-            if (idleChecksPaused && !suspended) {
-                idleChecksPaused = false;
-                idleSince = Date.now();
+            if (idleChecksPaused() && isActive()) {
+                transition(idleLease(lease.heldByOther));
                 tick();
             } else if (timer) {
                 stop();
@@ -496,18 +643,22 @@ window.sirius.editLease = (function () {
         function onReleasedElsewhere() {
             // A hidden page checks once it becomes visible again: right now, it might take the lease from a page
             // of the same user which is just reloading, and which the user is looking at.
-            if ((state === STATES.READ_ONLY || state === STATES.IDLE) && document.visibilityState !== 'hidden') {
+            // Paused checks of an idle page stay paused: any page announces a release when it is closed, also one
+            // which never held the lease, and nobody looks at the idle page anyway. They restart once it is used.
+            if ((lease.state === STATES.READ_ONLY || isIdle())
+                && !idleChecksPaused()
+                && document.visibilityState !== 'hidden') {
                 checkNow();
             }
         }
 
         function onChangedElsewhere() {
-            if (state !== STATES.READ_ONLY || changeTimer) {
+            if (lease.state !== STATES.READ_ONLY || changeTimer) {
                 return;
             }
             changeTimer = setTimeout(() => {
                 changeTimer = null;
-                if (state === STATES.READ_ONLY && !suspended) {
+                if (lease.state === STATES.READ_ONLY && isActive()) {
                     onReadOnlyPoll();
                 }
             }, CHANGE_DEBOUNCE_MS);
@@ -548,7 +699,8 @@ window.sirius.editLease = (function () {
             }
             // Take a free lease back right away, but stop editing until it is ours again: should the acquire
             // fail, the retry then runs on the acquisition path in tick(), which reloads once the lease is held.
-            setState(STATES.ACQUIRING);
+            // Without cancelling: the answer of the acquire below must still be applied.
+            transition(leaseOf(STATES.ACQUIRING));
             const next = await send('acquire');
             if (!isCurrent()) {
                 releaseLateGrant(next);
@@ -560,17 +712,9 @@ window.sirius.editLease = (function () {
 
         function onActivity() {
             lastActivity = Date.now();
-            if (idleChecksPaused) {
+            if (idleChecksPaused()) {
                 checkNow();
             }
-        }
-
-        /**
-         * Stops heartbeats and drops the answers of all requests already issued.
-         */
-        function suspend() {
-            cancelPending();
-            suspended = true;
         }
 
         /**
@@ -599,16 +743,13 @@ window.sirius.editLease = (function () {
          * done, as its queued release is sent after the acquire.
          */
         function releaseLateGrant(status) {
-            if (suspended && hidden && status.heldByMe) {
+            if (lifecycle === LIFECYCLE.HIDDEN && status.heldByMe) {
                 releaseOnUnload();
             }
         }
 
         function onPageHide() {
-            suspend();
-            hidden = true;
-            // An open BroadcastChannel keeps some browsers from putting the page into the back-forward cache.
-            stopListening();
+            setLifecycle(LIFECYCLE.HIDDEN);
             releaseOnUnload();
         }
 
@@ -617,27 +758,25 @@ window.sirius.editLease = (function () {
                 onActivity,
                 ACTIVITY_LISTENER_OPTIONS));
             document.removeEventListener('visibilitychange', onVisibilityChange);
-            window.removeEventListener('pagehide', onPageHide);
-            window.removeEventListener('pageshow', onPageShow);
+            globalThis.removeEventListener('pagehide', onPageHide);
+            globalThis.removeEventListener('pageshow', onPageShow);
             stopListening();
         }
 
         function onPageShow(event) {
-            // Never fires after dispose (the listener is removed), so clearing `suspended` cannot revive the lease.
+            // Never fires after dispose (the listener is removed), so becoming active cannot revive the lease.
             if (event.persisted) {
-                suspended = false;
-                hidden = false;
-                listenToOtherPages();
-                if (state === STATES.IDLE) {
+                setLifecycle(LIFECYCLE.ACTIVE);
+                if (isIdle()) {
                     // Paused for inactivity before the page was hidden: the lease is only taken back via resume(),
                     // as someone else may have started editing meanwhile. Checking it goes on, though.
-                    idleChecksPaused = false;
-                    idleSince = Date.now();
+                    transition(idleLease(lease.heldByOther));
                     schedule();
                     return;
                 }
                 lastActivity = Date.now();
-                setState(STATES.ACQUIRING);
+                // Pending work was already cancelled when the page was hidden.
+                transition(leaseOf(STATES.ACQUIRING));
                 void requestLease('acquire', () => true);
             }
         }
@@ -647,18 +786,17 @@ window.sirius.editLease = (function () {
              * Registers the activity and page lifecycle listeners and acquires the lease.
              */
             start: function () {
-                // Revives a disposed client: dispose() suspended it and bumped the generation.
-                suspended = false;
-                hidden = false;
+                // Revives a disposed client. A client still running drops the answers of requests already in flight,
+                // which would otherwise schedule a tick and queue a second acquire.
+                setLifecycle(LIFECYCLE.ACTIVE);
                 lastActivity = Date.now();
-                setState(STATES.ACQUIRING);
+                transition(leaseOf(STATES.ACQUIRING), true);
                 ACTIVITY_EVENTS.forEach(eventName => document.addEventListener(eventName,
                     onActivity,
                     ACTIVITY_LISTENER_OPTIONS));
                 document.addEventListener('visibilitychange', onVisibilityChange);
-                window.addEventListener('pagehide', onPageHide);
-                window.addEventListener('pageshow', onPageShow);
-                listenToOtherPages();
+                globalThis.addEventListener('pagehide', onPageHide);
+                globalThis.addEventListener('pageshow', onPageShow);
                 return requestLease('acquire', () => false);
             },
             /**
@@ -666,12 +804,12 @@ window.sirius.editLease = (function () {
              * closed. The client may be started again afterwards.
              */
             dispose: function () {
-                if (suspended) {
+                if (!isActive()) {
                     // Already disposed, or the page is being hidden, which released the lease already.
                     removeListeners();
                     return;
                 }
-                suspend();
+                setLifecycle(LIFECYCLE.DISPOSED);
                 releaseQueued();
                 removeListeners();
             },
@@ -679,13 +817,13 @@ window.sirius.editLease = (function () {
              * Returns the current state, one of sirius.editLease.STATES.
              */
             getState: function () {
-                return state;
+                return lease.state;
             },
             /**
              * Determines if the page may currently modify the object.
              */
             canEdit: function () {
-                return state === STATES.EDITING;
+                return lease.state === STATES.EDITING;
             },
             /**
              * Determines if a re-check triggered by an `editLocked` rejection is pending, see refresh().
@@ -699,7 +837,7 @@ window.sirius.editLease = (function () {
              * unless this page holds the lease.
              */
             notifyChanged: function () {
-                if (state === STATES.EDITING && typeof api.announceChange === 'function') {
+                if (lease.state === STATES.EDITING && typeof api.announceChange === 'function') {
                     api.announceChange();
                 }
             },
@@ -709,7 +847,7 @@ window.sirius.editLease = (function () {
              * resume()).
              */
             isHeldByOther: function () {
-                return state === STATES.READ_ONLY || (state === STATES.IDLE && idleHeldByOther);
+                return isHeldByOtherIn(lease);
             },
             /**
              * Moves the lease to this page after the user confirmed; the previous holder can no longer save.
@@ -737,8 +875,7 @@ window.sirius.editLease = (function () {
                 lastActivity = Date.now();
                 // Leaves idle right away, so a failed request is retried on the acquisition path in tick(). The
                 // answer of an idle check still in flight is dropped: it must not schedule another check.
-                cancelPending();
-                setState(STATES.ACQUIRING);
+                transition(leaseOf(STATES.ACQUIRING), true);
                 return requestLease('acquire', () => true, true);
             },
             /**
@@ -751,7 +888,7 @@ window.sirius.editLease = (function () {
                 if (pendingRefresh) {
                     return pendingRefresh;
                 }
-                if (state !== STATES.EDITING) {
+                if (lease.state !== STATES.EDITING) {
                     return Promise.resolve();
                 }
                 // Stop editing until the re-check answered: should it fail (even if it took the lease server-side),
@@ -759,8 +896,7 @@ window.sirius.editLease = (function () {
                 // pending heartbeat is cancelled, as it would queue a second acquire; apply() or the failure
                 // reschedules. The answer of a heartbeat still in flight is dropped: sent before the write was
                 // rejected, it could still report heldByMe and switch back to editing before the re-check answers.
-                cancelPending();
-                setState(STATES.ACQUIRING);
+                transition(leaseOf(STATES.ACQUIRING), true);
                 setPendingRefresh(requestLease('acquire', () => true).finally(() => {
                     setPendingRefresh(null);
                 }));
