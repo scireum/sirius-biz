@@ -145,7 +145,9 @@ public class ExtractArchiveJob extends SimpleBatchProcessJobFactory {
                 }
                 handleExtractedFile(file, process, overrideMode, targetDirectory, flattenDirs);
             });
-            if (processes.fetchProcessForUser(process.getProcessId()).orElse(null).getCanceled() == null) {
+            if (processes.fetchProcessForUser(process.getProcessId())
+                         .filter(fetchedProcess -> fetchedProcess.getCanceled() == null)
+                         .isPresent()) {
                 process.forceUpdateState(NLS.get("ExtractArchiveJob.completed"));
             }
         } catch (Exception exception) {
