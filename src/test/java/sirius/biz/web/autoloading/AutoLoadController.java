@@ -20,7 +20,7 @@ public class AutoLoadController extends BizController {
     public void route(WebContext webContext, String id) {
         AutoLoadEntity entity = find(AutoLoadEntity.class, id);
 
-        boolean a = prepareSave(webContext).saveEntity(entity);
+        prepareSave(webContext).saveEntity(entity);
 
         webContext.respondWith().json().beginResult().property("id", entity.getId()).endResult();
     }
