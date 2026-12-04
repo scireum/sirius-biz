@@ -34,7 +34,6 @@ import sirius.web.services.InternalService;
 import sirius.web.services.JSONStructuredOutput;
 
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 /**
  * Provides a management UI for the storage system.
@@ -67,7 +66,7 @@ public class StorageController extends BizController {
                             storage.getBuckets()
                                    .stream()
                                    .filter(bucket -> currentUser.hasPermission(bucket.getPermission()))
-                                   .collect(Collectors.toList()));
+                                   .toList());
     }
 
     /**
