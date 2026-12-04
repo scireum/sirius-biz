@@ -20,6 +20,7 @@ import sirius.biz.tenants.AdditionalRolesProvider;
 import sirius.biz.tenants.UserAccount;
 import sirius.kernel.Startable;
 import sirius.kernel.Stoppable;
+import sirius.kernel.commons.Explain;
 import sirius.kernel.commons.Strings;
 import sirius.kernel.di.std.ConfigValue;
 import sirius.kernel.di.std.Priorized;
@@ -179,6 +180,8 @@ public class FTPServer implements Startable, Stoppable, AdditionalRolesProvider 
         serverFactory.setFtplets(ftplets);
     }
 
+    @SuppressWarnings("java:S3878")
+    @Explain("Passing the protocol directly would select the deprecated setSslProtocol(String) overload")
     private void setupSSL(ListenerFactory factory) {
         if (Strings.isEmpty(keystore)) {
             return;
