@@ -45,7 +45,7 @@ class SSHServerTest {
     )
     @ParameterizedTest
     fun `files are read via paths with relative segments which stay within the file system`(path: String) {
-        assertEquals("inside", sftp().read(path).use { it.readBytes().decodeToString() })
+        assertEquals("inside", requireSftp().read(path).use { it.readBytes().decodeToString() })
     }
 
     @ValueSource(
@@ -58,7 +58,7 @@ class SSHServerTest {
     )
     @ParameterizedTest
     fun `files outside of a root cannot be read`(path: String) {
-        assertThrows<IOException> { sftp().read(path).use { it.readBytes() } }
+        assertThrows<IOException> { requireSftp().read(path).use { it.readBytes() } }
     }
 
     @ValueSource(
@@ -68,14 +68,14 @@ class SSHServerTest {
     )
     @ParameterizedTest
     fun `files outside of a root cannot be written`(path: String) {
-        assertThrows<IOException> { sftp().write(path).use { it.write("escaped".toByteArray()) } }
+        assertThrows<IOException> { requireSftp().write(path).use { it.write("escaped".toByteArray()) } }
 
         assertFalse { File("ssh-server-test-escaped.txt").exists() }
     }
 
     @Test
     fun `a file cannot be moved out of its root`() {
-        assertThrows<IOException> { sftp().rename("$DIRECTORY/inside.txt", "$DIRECTORY/../../inside.txt") }
+        assertThrows<IOException> { requireSftp().rename("$DIRECTORY/inside.txt", "$DIRECTORY/../../inside.txt") }
 
         assertFalse { File("inside.txt").exists() }
         assertTrue { File(localDirectory, "inside.txt").exists() }
@@ -83,21 +83,21 @@ class SSHServerTest {
 
     @Test
     fun `a file is moved via a path with relative segments which stays within its root`() {
-        sftp().rename("$DIRECTORY/inside.txt", "$DIRECTORY/sub/../sub/inside.txt")
+        requireSftp().rename("$DIRECTORY/inside.txt", "$DIRECTORY/sub/../sub/inside.txt")
 
         assertTrue { File(localDirectory, "sub/inside.txt").exists() }
     }
 
     @Test
     fun `a path ending in a parent reference addresses the parent directory`() {
-        assertEquals(listOf("inside.txt", "sub"), names("$DIRECTORY/sub/.."))
+        assertEquals(listOf("inside.txt", "sub"), listNames("$DIRECTORY/sub/.."))
     }
 
     @Test
     fun `a name ending in two dots is not mistaken for a parent reference`() {
         File(localDirectory, "sub/x..").mkdirs()
 
-        sftp().rmdir("$DIRECTORY/sub/x..")
+        requireSftp().rmdir("$DIRECTORY/sub/x..")
 
         assertFalse { File(localDirectory, "sub/x..").exists() }
         assertTrue { File(localDirectory, "sub").exists() }
@@ -130,10 +130,10 @@ class SSHServerTest {
         File("inside.txt").delete()
     }
 
-    private fun sftp() = checkNotNull(sftp)
+    private fun requireSftp() = checkNotNull(sftp)
 
-    private fun names(path: String) =
-        sftp().readDir(path).map { it.filename }.filter { it != "." && it != ".." }.sorted()
+    private fun listNames(path: String) =
+        requireSftp().readDir(path).map { it.filename }.filter { it != "." && it != ".." }.sorted()
 
     private var client: SshClient? = null
     private var session: ClientSession? = null

@@ -164,7 +164,7 @@ public class VirtualFileSystemController extends BizController {
      * @return the path of the parent directory, or of the file itself if it is the root of the file system, which
      * a path like <tt>/directory/..</tt> resolves to
      */
-    private String parentPath(VirtualFile file) {
+    private String determineParentPath(VirtualFile file) {
         return file.parent() != null ? file.parent().path() : file.path();
     }
 
@@ -278,7 +278,8 @@ public class VirtualFileSystemController extends BizController {
             } catch (Exception exception) {
                 UserContext.handle(exception);
             }
-            webContext.respondWith().redirectToGet(new LinkBuilder("/fs").append("path", parentPath(file)).toString());
+            webContext.respondWith()
+                      .redirectToGet(new LinkBuilder("/fs").append("path", determineParentPath(file)).toString());
         } else {
             webContext.respondWith().redirectToGet("/fs");
         }
@@ -301,7 +302,7 @@ public class VirtualFileSystemController extends BizController {
             try {
                 // An invalid path must only fail its own file, and not abort after others have been deleted
                 VirtualFile file = resolvePath(filePath);
-                workingDirectory.set(parentPath(file));
+                workingDirectory.set(determineParentPath(file));
                 if (file.exists()) {
                     if (file.canDelete()) {
                         file.delete();
@@ -348,7 +349,8 @@ public class VirtualFileSystemController extends BizController {
             } catch (Exception exception) {
                 UserContext.handle(exception);
             }
-            webContext.respondWith().redirectToGet(new LinkBuilder("/fs").append("path", parentPath(file)).toString());
+            webContext.respondWith()
+                      .redirectToGet(new LinkBuilder("/fs").append("path", determineParentPath(file)).toString());
         } else {
             webContext.respondWith().redirectToGet("/fs");
         }
@@ -419,7 +421,8 @@ public class VirtualFileSystemController extends BizController {
             UserContext.handle(exception);
         }
 
-        webContext.respondWith().redirectToGet(new LinkBuilder("/fs").append("path", parentPath(file)).toString());
+        webContext.respondWith()
+                  .redirectToGet(new LinkBuilder("/fs").append("path", determineParentPath(file)).toString());
     }
 
     /**
@@ -446,7 +449,7 @@ public class VirtualFileSystemController extends BizController {
                     return;
                 }
 
-                path.set(parentPath(file));
+                path.set(determineParentPath(file));
                 if (newParent.exists() && newParent.isDirectory()) {
                     if (file.canMove()) {
                         Optional<String> processId = file.transferTo(newParent).move();
@@ -500,7 +503,8 @@ public class VirtualFileSystemController extends BizController {
             UserContext.handle(exception);
         }
 
-        webContext.respondWith().redirectToGet(new LinkBuilder("/fs").append("path", parentPath(file)).toString());
+        webContext.respondWith()
+                  .redirectToGet(new LinkBuilder("/fs").append("path", determineParentPath(file)).toString());
     }
 
     /**

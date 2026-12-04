@@ -43,7 +43,7 @@ class LocalDirectoryUplinkTest {
         try {
             assertThrows<HandledException> { vfs.resolve("$DIRECTORY/outside/secret.txt") }
             assertThrows<HandledException> { vfs.resolve("$DIRECTORY/outside") }
-            assertFalse { childNames(vfs.resolve(DIRECTORY)).contains("outside") }
+            assertFalse { listChildNames(vfs.resolve(DIRECTORY)).contains("outside") }
         } finally {
             Files.deleteIfExists(outsideLink.toPath())
             File(outsideDirectory, "secret.txt").delete()
@@ -62,7 +62,7 @@ class LocalDirectoryUplinkTest {
                 vfs.resolve("$DIRECTORY/outside").createOutputStream().use { it.write(1) }
             }
             assertFalse { outsideFile.exists() }
-            assertFalse { childNames(vfs.resolve(DIRECTORY)).contains("outside") }
+            assertFalse { listChildNames(vfs.resolve(DIRECTORY)).contains("outside") }
         } finally {
             Files.deleteIfExists(outsideLink.toPath())
             outsideFile.delete()
@@ -102,7 +102,7 @@ class LocalDirectoryUplinkTest {
         try {
             assertThrows<HandledException> { file.transferTo(destination).tryFastMove() }
             assertThrows<HandledException> { file.updateReadOnlyFlag(true) }
-            assertThrows<HandledException> { childNames(staleDirectory) }
+            assertThrows<HandledException> { listChildNames(staleDirectory) }
             assertThrows<HandledException> { staleDirectory.resolve("created").createAsDirectory() }
             assertFalse { File(localDirectory, "nested.txt").exists() }
             assertTrue { outsideFile.canWrite() }
@@ -122,7 +122,7 @@ class LocalDirectoryUplinkTest {
         val file = vfs.resolve("$DIRECTORY/linked/nested.txt")
 
         assertEquals("nested", file.createInputStream().use { it.readBytes().decodeToString() })
-        assertTrue { childNames(vfs.resolve(DIRECTORY)).contains("linked") }
+        assertTrue { listChildNames(vfs.resolve(DIRECTORY)).contains("linked") }
     }
 
     @BeforeEach
@@ -165,7 +165,7 @@ class LocalDirectoryUplinkTest {
         Files.createSymbolicLink(directory.toPath(), target.toPath())
     }
 
-    private fun childNames(directory: VirtualFile): List<String> {
+    private fun listChildNames(directory: VirtualFile): List<String> {
         val names = mutableListOf<String>()
         directory.children(FileSearch.iterateAll { names.add(it.name()) })
         return names

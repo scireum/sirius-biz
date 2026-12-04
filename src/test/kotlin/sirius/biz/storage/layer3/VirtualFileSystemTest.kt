@@ -260,7 +260,7 @@ class VirtualFileSystemTest {
 
     @Test
     fun `the web interface delivers a file within a root`() {
-        val response = fileRequest("$DIRECTORY/sub/../inside.txt")
+        val response = requestFile("$DIRECTORY/sub/../inside.txt")
 
         assertEquals("inside", response.contentAsString)
     }
@@ -274,7 +274,7 @@ class VirtualFileSystemTest {
     )
     @ParameterizedTest
     fun `the web interface does not deliver files outside of a root`(path: String) {
-        val content = fileRequest(path).contentAsString
+        val content = requestFile(path).contentAsString
 
         assertFalse { content.contains(POM_MARKER) }
         // The rejection is reported as an unknown path, and not as an unexpected error
@@ -284,7 +284,7 @@ class VirtualFileSystemTest {
 
     @Test
     fun `the web interface creates a directory within the chosen directory`() {
-        postRequest("/fs/createDirectory", "parent" to DIRECTORY, "name" to "created")
+        sendPost("/fs/createDirectory", "parent" to DIRECTORY, "name" to "created")
 
         assertTrue { File(localDirectory, "created").isDirectory }
     }
@@ -292,14 +292,14 @@ class VirtualFileSystemTest {
     @ValueSource(strings = ["../escaped-directory", "sub/../../escaped-directory", "..\\escaped-directory"])
     @ParameterizedTest
     fun `the web interface does not create a directory outside of the chosen directory`(name: String) {
-        postRequest("/fs/createDirectory", "parent" to DIRECTORY, "name" to name)
+        sendPost("/fs/createDirectory", "parent" to DIRECTORY, "name" to name)
 
         assertFalse { File("target", "escaped-directory").exists() }
     }
 
     @Test
     fun `the web interface stores an upload within the chosen directory`() {
-        uploadRequest("uploaded.txt")
+        uploadFile("uploaded.txt")
 
         assertEquals("uploaded", File(localDirectory, "uploaded.txt").readText())
     }
@@ -307,14 +307,14 @@ class VirtualFileSystemTest {
     @ValueSource(strings = ["../escaped-upload.txt", "sub/../../escaped-upload.txt", "..\\escaped-upload.txt"])
     @ParameterizedTest
     fun `the web interface does not store an upload outside of the chosen directory`(filename: String) {
-        uploadRequest(filename)
+        uploadFile(filename)
 
         assertFalse { File("target", "escaped-upload.txt").exists() }
     }
 
     @Test
     fun `the web interface deletes a file within a root`() {
-        postRequest("/fs/delete", "path" to "$DIRECTORY/sub/../inside.txt")
+        sendPost("/fs/delete", "path" to "$DIRECTORY/sub/../inside.txt")
 
         assertFalse { File(localDirectory, "inside.txt").exists() }
     }
@@ -324,7 +324,7 @@ class VirtualFileSystemTest {
     fun `the web interface does not delete files outside of a root`(path: String) {
         decoy.writeText("decoy")
 
-        postRequest("/fs/delete", "path" to path)
+        sendPost("/fs/delete", "path" to path)
 
         assertTrue { decoy.exists() }
     }
@@ -333,7 +333,7 @@ class VirtualFileSystemTest {
     fun `the web interface deletes all valid files of a selection which contains an invalid path`() {
         val paths = listOf("$DIRECTORY/inside.txt", "/sftp-test-target/../../pom.xml", "$DIRECTORY/sub/nested.txt")
 
-        val content = postRequest("/fs/delete/multiple", "paths" to paths).rawContent?.decodeToString().orEmpty()
+        val content = sendPost("/fs/delete/multiple", "paths" to paths).rawContent?.decodeToString().orEmpty()
 
         assertFalse { File(localDirectory, "inside.txt").exists() }
         assertFalse { File(localDirectory, "sub/nested.txt").exists() }
@@ -343,7 +343,7 @@ class VirtualFileSystemTest {
     @ValueSource(strings = ["/fs/delete", "/fs/rename", "/fs/move", "/fs/delete/multiple", "/fs/move/multiple"])
     @ParameterizedTest
     fun `the web interface copes with a path which points to the root of the file system`(uri: String) {
-        val content = postRequest(
+        val content = sendPost(
             uri,
             "path" to "/sftp-test-target/..",
             "paths" to listOf("/sftp-test-target/.."),
@@ -358,7 +358,7 @@ class VirtualFileSystemTest {
     @ValueSource(strings = ["/sftp-test-target/..", "/sftp-test-target/vfs-test/../.."])
     @ParameterizedTest
     fun `the web interface does not move files out of a root`(newParent: String) {
-        postRequest("/fs/move", "path" to "$DIRECTORY/inside.txt", "newParent" to newParent)
+        sendPost("/fs/move", "path" to "$DIRECTORY/inside.txt", "newParent" to newParent)
 
         assertTrue { File(localDirectory, "inside.txt").exists() }
         assertFalse { File("inside.txt").exists() }
@@ -368,7 +368,7 @@ class VirtualFileSystemTest {
     fun `the web interface moves the other files of a selection which contains a missing file`() {
         val paths = listOf("$DIRECTORY/missing.txt", "$DIRECTORY/inside.txt")
 
-        val response = postRequest("/fs/move/multiple", "paths" to paths, "newParent" to "$DIRECTORY/sub")
+        val response = sendPost("/fs/move/multiple", "paths" to paths, "newParent" to "$DIRECTORY/sub")
 
         assertTrue { File(localDirectory, "sub/inside.txt").exists() }
         assertEquals("/fs?path=$DIRECTORY", URLDecoder.decode(response.redirectUrl, StandardCharsets.UTF_8))
@@ -396,16 +396,16 @@ class VirtualFileSystemTest {
         decoy.delete()
     }
 
-    private fun fileRequest(path: String) = TestRequest.GET("/fs").withParameter("path", path).also {
+    private fun requestFile(path: String) = TestRequest.GET("/fs").withParameter("path", path).also {
         TenantsHelper.installBackendUser(it)
     }.execute()
 
-    private fun postRequest(uri: String, vararg parameters: Pair<String, Any>) = TestRequest.SAFEPOST(uri).also {
+    private fun sendPost(uri: String, vararg parameters: Pair<String, Any>) = TestRequest.SAFEPOST(uri).also {
         parameters.forEach { (name, value) -> it.withParameter(name, value) }
         TenantsHelper.installBackendUser(it)
     }.execute()
 
-    private fun uploadRequest(filename: String) =
+    private fun uploadFile(filename: String) =
         TestRequest.SAFEPOST("/fs/upload").withParameter("path", DIRECTORY).withParameter("filename", filename).also {
             TenantsHelper.installBackendUser(it)
         }.preDispatch().sendResource("uploaded".byteInputStream()).execute()

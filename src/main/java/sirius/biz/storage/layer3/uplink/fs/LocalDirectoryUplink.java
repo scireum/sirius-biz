@@ -125,7 +125,7 @@ public class LocalDirectoryUplink extends ConfigBasedUplink {
         File file = new File(directory, name);
         if (!isWithinRoot(file)) {
             reportIgnoredLink(file);
-            throw outsideOfRoot(name);
+            throw createOutsideOfRootException(name);
         }
 
         return file;
@@ -187,7 +187,7 @@ public class LocalDirectoryUplink extends ConfigBasedUplink {
     private File unwrapWithinRoot(VirtualFile file) throws IOException {
         File unwrappedFile = file.as(File.class);
         if (!isWithinRoot(unwrappedFile)) {
-            throw outsideOfRoot(file.name());
+            throw createOutsideOfRootException(file.name());
         }
 
         return unwrappedFile;
@@ -201,7 +201,7 @@ public class LocalDirectoryUplink extends ConfigBasedUplink {
      * @param name the name of the refused file
      * @return the exception to throw
      */
-    private HandledException outsideOfRoot(String name) {
+    private HandledException createOutsideOfRootException(String name) {
         return Exceptions.createHandled()
                          .withSystemErrorMessage("Layer 3/FS: '%s' resides outside of the base directory.", name)
                          .handle();
@@ -447,7 +447,7 @@ public class LocalDirectoryUplink extends ConfigBasedUplink {
                                         parent)));
         try {
             if (!isWithinRoot(parentFile)) {
-                throw outsideOfRoot(parent.name());
+                throw createOutsideOfRootException(parent.name());
             }
 
             File[] children = parentFile.listFiles();

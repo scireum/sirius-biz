@@ -73,7 +73,7 @@ class ArchiveExtractorTest {
     @ParameterizedTest
     fun `ZIP without UTF-8 file names is extracted with its original file names`(charsetName: String) {
         val names = listOf("Bilder/Grüße Übersicht.jpg", "Bilder/Größe.jpg", "Bilder/Tür außen.jpg", "plain.txt")
-        val archive = zip(names.map { it.toByteArray(charset(charsetName)) to false })
+        val archive = createZip(names.map { it.toByteArray(charset(charsetName)) to false })
 
         assertEquals(names.toSet(), extractNames(archive))
     }
@@ -84,7 +84,7 @@ class ArchiveExtractorTest {
         // These names only contain bytes which are letters in both charsets, so that nothing speaks for the DOS
         // charset. They have always been read correctly, and must not be turned into "Kõse.txt" and the like.
         val names = listOf("Käse.txt", "Café.txt", "Mädchen.jpg", "Geräte.pdf")
-        val archive = zip(names.map { it.toByteArray(charset(charsetName)) to false })
+        val archive = createZip(names.map { it.toByteArray(charset(charsetName)) to false })
 
         assertEquals(names.toSet(), extractNames(archive))
     }
@@ -96,7 +96,7 @@ class ArchiveExtractorTest {
         // letters, they must not be taken as evidence for the DOS charset, which would turn the name into
         // "Angebot û Bõcker.pdf". The typographic character itself is not available in ISO-8859-1 and remains
         // unreadable, as it has always been.
-        val archive = zip(listOf(name.toByteArray(charset("windows-1252")) to false))
+        val archive = createZip(listOf(name.toByteArray(charset("windows-1252")) to false))
 
         val extractedName = extractNames(archive).single()
 
@@ -106,7 +106,7 @@ class ArchiveExtractorTest {
     @ValueSource(strings = ["Öl.txt", "Über uns.txt", "Menü.txt", "Ää.txt"])
     @ParameterizedTest
     fun `ZIP with DOS file names is detected by a single accented letter at the edge of a word`(name: String) {
-        val archive = zip(listOf(name.toByteArray(charset("IBM850")) to false))
+        val archive = createZip(listOf(name.toByteArray(charset("IBM850")) to false))
 
         assertEquals(setOf(name), extractNames(archive))
     }
@@ -115,7 +115,7 @@ class ArchiveExtractorTest {
     fun `ZIP which mixes DOS and UTF-8 file names is extracted with its original file names`() {
         // 7-Zip only stores a name as UTF-8 if the DOS charset cannot represent it. Such names must not be taken
         // as evidence for the charset of the others.
-        val archive = zip(
+        val archive = createZip(
             listOf(
                 "Tür.txt".toByteArray(charset("IBM850")) to false,
                 "Größenübersicht – Übergrößen.txt".toByteArray(StandardCharsets.UTF_8) to true
@@ -283,19 +283,19 @@ class ArchiveExtractorTest {
      * @param entries the encoded names along with a flag which tells if the name is marked as UTF-8
      * @return the temporary archive file
      */
-    private fun zip(entries: List<Pair<ByteArray, Boolean>>): File {
+    private fun createZip(entries: List<Pair<ByteArray, Boolean>>): File {
         val localHeaders = ByteArrayOutputStream()
         val centralDirectory = ByteArrayOutputStream()
         entries.forEach { (name, utf8) ->
             val flags = if (utf8) 0x0800 else 0
             val offset = localHeaders.size()
             localHeaders.write(
-                header(30).putInt(0x04034b50).putShort(20).putShort(flags.toShort()).putShort(0).putShort(0)
+                allocateHeader(30).putInt(0x04034b50).putShort(20).putShort(flags.toShort()).putShort(0).putShort(0)
                     .putShort(0x21).putInt(0).putInt(0).putInt(0).putShort(name.size.toShort()).putShort(0).array()
             )
             localHeaders.write(name)
             centralDirectory.write(
-                header(46).putInt(0x02014b50).putShort(20).putShort(20).putShort(flags.toShort()).putShort(0)
+                allocateHeader(46).putInt(0x02014b50).putShort(20).putShort(20).putShort(flags.toShort()).putShort(0)
                     .putShort(0).putShort(0x21).putInt(0).putInt(0).putInt(0).putShort(name.size.toShort())
                     .putShort(0).putShort(0).putShort(0).putShort(0).putInt(0).putInt(offset).array()
             )
@@ -307,7 +307,7 @@ class ArchiveExtractorTest {
             output.write(localHeaders.toByteArray())
             output.write(centralDirectory.toByteArray())
             output.write(
-                header(22).putInt(0x06054b50).putShort(0).putShort(0).putShort(entries.size.toShort())
+                allocateHeader(22).putInt(0x06054b50).putShort(0).putShort(0).putShort(entries.size.toShort())
                     .putShort(entries.size.toShort()).putInt(centralDirectory.size()).putInt(localHeaders.size())
                     .putShort(0).array()
             )
@@ -315,7 +315,7 @@ class ArchiveExtractorTest {
         return archive
     }
 
-    private fun header(size: Int) = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
+    private fun allocateHeader(size: Int) = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
 
     private fun archive(archiveName: String) = Paths.get("src/test/resources/test-data/archives", archiveName).toFile()
 
