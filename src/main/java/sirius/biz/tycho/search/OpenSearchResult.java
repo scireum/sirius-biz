@@ -151,6 +151,11 @@ public class OpenSearchResult {
         return url;
     }
 
+    /**
+     * Determines if the URL has to be invoked via a POST request.
+     *
+     * @return <tt>true</tt> if the URL was specified via {@link #withPostURL(String)}, <tt>false</tt> otherwise
+     */
     public boolean shouldSendPostRequest() {
         return sendPostRequest;
     }

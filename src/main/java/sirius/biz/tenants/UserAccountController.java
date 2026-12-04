@@ -692,6 +692,11 @@ public abstract class UserAccountController<I extends Serializable, T extends Ba
 
     /**
      * Renders a confirmation page for selecting the given user.
+     * <p>
+     * Passing <tt>main</tt> asks to switch back to the original user.
+     *
+     * @param webContext the current request
+     * @param accountId  the id of the user to switch to
      */
     @LoginRequired
     @Routed(value = "/user-accounts/select/:1", methods = HttpMethod.GET)

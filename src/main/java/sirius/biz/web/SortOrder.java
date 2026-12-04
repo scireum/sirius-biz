@@ -31,6 +31,12 @@ public enum SortOrder {
         this.parameterValue = parameterValue;
     }
 
+    /**
+     * Resolves the sort order for the given request or preference value.
+     *
+     * @param parameterValue the value to resolve, like <tt>asc</tt> or <tt>desc</tt>
+     * @return the matching sort order or <tt>null</tt> if the value is empty or unknown
+     */
     @Nullable
     public static SortOrder fromParameter(@Nullable String parameterValue) {
         return Arrays.stream(values())

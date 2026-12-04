@@ -129,6 +129,12 @@ public class TableSorting {
         return resolveCurrentSorting(webContext, userPreferencesKey).orderValue;
     }
 
+    /**
+     * Reads the sort key which the current user persisted for the given page.
+     *
+     * @param userPreferencesKey the page-specific preference key to inspect
+     * @return the persisted sort key or an empty string if none is present
+     */
     public static String readStoredSortKey(String userPreferencesKey) {
         if (Strings.isEmpty(userPreferencesKey)) {
             return "";
@@ -137,6 +143,12 @@ public class TableSorting {
         return readStoredPreference(sortPreferenceKey(userPreferencesKey));
     }
 
+    /**
+     * Reads the sort order which the current user persisted for the given page.
+     *
+     * @param userPreferencesKey the page-specific preference key to inspect
+     * @return the persisted order value, or an empty string if none is present or the persisted value is invalid
+     */
     public static String readStoredOrderValue(String userPreferencesKey) {
         if (Strings.isEmpty(userPreferencesKey)) {
             return "";
@@ -145,6 +157,15 @@ public class TableSorting {
         return normalizeOrderValue(readStoredPreference(orderPreferenceKey(userPreferencesKey)));
     }
 
+    /**
+     * Persists the given sorting as preference of the current user for the given page.
+     * <p>
+     * Nothing is stored if any of the parameters is empty.
+     *
+     * @param userPreferencesKey the page-specific preference key to store the sorting for
+     * @param sortKey            the sort key to store
+     * @param sortOrder          the sort order to store
+     */
     public static void storeSortingPreference(String userPreferencesKey, String sortKey, SortOrder sortOrder) {
         if (Strings.isEmpty(userPreferencesKey) || Strings.isEmpty(sortKey) || sortOrder == null) {
             return;
@@ -156,6 +177,11 @@ public class TableSorting {
         });
     }
 
+    /**
+     * Removes the sorting persisted by the current user for the given page.
+     *
+     * @param userPreferencesKey the page-specific preference key to clear
+     */
     public static void clearSortingPreference(String userPreferencesKey) {
         if (Strings.isEmpty(userPreferencesKey)) {
             return;
