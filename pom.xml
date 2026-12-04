@@ -20,7 +20,7 @@
         <sirius.kernel>57.0.0</sirius.kernel>
         <sirius.web>114.0.2</sirius.web>
         <sirius.db>73.0.0</sirius.db>
-        <aws.sdk>2.59.15</aws.sdk>
+        <aws.sdk>2.59.16</aws.sdk>
         <commonmark>0.33.0</commonmark>
         <graalvm.polyglot>25.6.5.1</graalvm.polyglot>
     </properties>
