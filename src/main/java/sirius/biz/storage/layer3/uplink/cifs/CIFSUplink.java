@@ -280,8 +280,9 @@ public class CIFSUplink extends ConfigBasedUplink {
             if (smbFile.exists()) {
                 return !smbFile.canWrite();
             }
-            SmbFile parentFile = new SmbFile(smbFile.getParent(), smbFile.getContext());
-            return !parentFile.exists() || !parentFile.isDirectory() || !parentFile.canWrite();
+            try (SmbFile parentFile = new SmbFile(smbFile.getParent(), smbFile.getContext())) {
+                return !parentFile.exists() || !parentFile.isDirectory() || !parentFile.canWrite();
+            }
         } catch (Exception exception) {
             throw Exceptions.handle()
                             .to(StorageUtils.LOG)
