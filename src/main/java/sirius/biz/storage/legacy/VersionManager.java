@@ -358,6 +358,10 @@ public class VersionManager {
                                   int extendWidth,
                                   int extendHeight,
                                   String imageFormat) throws IOException {
+        if (!PNG_IMAGE.equals(imageFormat) && !JPG_IMAGE.equals(imageFormat)) {
+            return null;
+        }
+
         BufferedImage src;
         try (InputStream input = storage.getData(object)) {
             src = ImageIO.read(input);
@@ -429,10 +433,11 @@ public class VersionManager {
      *
      * @param img         the original image to be scaled
      * @param imageFormat the format to transform into
-     * @return a converted version of the original {@code BufferedImage}
+     * @return a converted version of the original {@code BufferedImage}, or the original itself if the format is
+     * neither PNG nor JPG
      */
     private BufferedImage getConvertedInstance(BufferedImage img, String imageFormat) {
-        BufferedImage newImage = null;
+        BufferedImage newImage = img;
 
         if (imageFormat.equals(PNG_IMAGE)) {
             newImage = new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
