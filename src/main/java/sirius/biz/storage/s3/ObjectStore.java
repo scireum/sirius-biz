@@ -353,7 +353,7 @@ public class ObjectStore {
                 }
             }
             continuationToken = objectListing.nextContinuationToken();
-        } while (objectListing.isTruncated() && taskContext.isActive());
+        } while (Boolean.TRUE.equals(objectListing.isTruncated()) && taskContext.isActive());
     }
 
     /**
