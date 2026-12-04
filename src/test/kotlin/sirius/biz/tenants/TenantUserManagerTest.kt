@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import sirius.biz.isenguard.RateLimitWindows
 import sirius.biz.tenants.jdbc.SQLTenantUserManager
 import sirius.db.jdbc.OMA
 import sirius.kernel.SiriusExtension
@@ -47,6 +48,7 @@ class TenantUserManagerTest {
 
         val userManager = UserContext.get().userManager as SQLTenantUserManager
         val webContext = WebContext.getCurrent()
+        RateLimitWindows.ensureTimeLeftInWindow(TenantUserManager.SECURITY_RATE_LIMIT_REALM)
 
         assertNotNull(userManager.findUserByCredentials(webContext, "test", "test"))
         assertNull(userManager.findUserByCredentials(webContext, "test", "wrong-password-1"))

@@ -28,6 +28,8 @@ class IsenguardTest {
         val scope = "127.0.0.1"
         val realm = "test"
 
+        RateLimitWindows.ensureTimeLeftInWindow(realm)
+
         val counter = AtomicInteger()
         isenguard.registerCallAndCheckRateLimitExceeded(
             scope,
