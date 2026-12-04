@@ -95,10 +95,11 @@ public class SQLTenantAutoSetup extends BaseTenantAutoSetup {
         }
 
         SQLTenant tenant = oma.find(SQLTenant.class, tenants.getSystemTenantId()).orElse(null);
-        if (tenant != null) {
-            updateSamlData(tenant);
+        if (tenant == null) {
+            return;
         }
 
+        updateSamlData(tenant);
         if (tenant.isAnyMappingChanged()) {
             AutoSetup.LOG.INFO(
                     "Updating the SAML settings of the system tenant using the data from the system config...");
