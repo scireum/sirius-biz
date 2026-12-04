@@ -234,7 +234,7 @@ public class Storage {
             return null;
         }
         String normalizedPath = path.trim().replace(" ", "").replace("\\", "/").replaceAll("/+", "/").toLowerCase();
-        if (normalizedPath.length() == 0) {
+        if (normalizedPath.isEmpty()) {
             return null;
         }
         if (!normalizedPath.startsWith("/")) {
