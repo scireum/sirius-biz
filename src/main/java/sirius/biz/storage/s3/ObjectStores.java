@@ -61,6 +61,8 @@ public class ObjectStores {
     private static final String KEY_MAX_CONNECTIONS = "maxConnections";
     private static final String KEY_CONNECTION_TTL = "connectionTTL";
 
+    private static final String ERROR_INVALID_ENDPOINT = "Invalid endpoint for object store %s: %s - %s (%s)";
+
     /**
      * Contains the logger used for all concerns related to object stores
      */
@@ -205,7 +207,7 @@ public class ObjectStores {
             throw Exceptions.handle()
                             .error(exception)
                             .to(LOG)
-                            .withSystemErrorMessage("Invalid endpoint for object store %s: %s - %s (%s)",
+                            .withSystemErrorMessage(ERROR_INVALID_ENDPOINT,
                                                     name,
                                                     extension.get(KEY_END_POINT).asString())
                             .handle();
@@ -247,7 +249,7 @@ public class ObjectStores {
             throw Exceptions.handle()
                             .error(exception)
                             .to(LOG)
-                            .withSystemErrorMessage("Invalid endpoint for object store %s: %s - %s (%s)",
+                            .withSystemErrorMessage(ERROR_INVALID_ENDPOINT,
                                                     name,
                                                     extension.get(KEY_END_POINT).asString())
                             .handle();
@@ -275,7 +277,7 @@ public class ObjectStores {
             throw Exceptions.handle()
                             .error(exception)
                             .to(LOG)
-                            .withSystemErrorMessage("Invalid endpoint for object store %s: %s - %s (%s)",
+                            .withSystemErrorMessage(ERROR_INVALID_ENDPOINT,
                                                     name,
                                                     extension.get(KEY_END_POINT).asString())
                             .handle();

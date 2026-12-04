@@ -86,6 +86,8 @@ public abstract class UserAccountController<I extends Serializable, T extends Ba
     private static final String PARAM_REASON = "reason";
     private static final String LIST_ROUTE = "/user-accounts";
     private static final String DETAIL_ROUTE_PREFIX = "/user-account/";
+    private static final String SELECT_ROUTE = "/user-accounts/select";
+    private static final String CANNOT_BECOME_USER_ERROR = "UserAccountController.cannotBecomeUser";
 
     @Part
     protected Mails mails;
@@ -695,11 +697,11 @@ public abstract class UserAccountController<I extends Serializable, T extends Ba
     @Routed(value = "/user-accounts/select/:1", methods = HttpMethod.GET)
     public void selectUserAccountConfirmation(final WebContext webContext, String accountId) {
         String redirectTarget =
-                readLocalGotoTarget(webContext, "main".equals(accountId) ? "/user-accounts/select" : wondergemRoot);
+                readLocalGotoTarget(webContext, "main".equals(accountId) ? SELECT_ROUTE : wondergemRoot);
 
         if ("main".equals(accountId)) {
             if (!isCurrentlySpying(webContext)) {
-                webContext.respondWith().redirectToGet("/user-accounts/select");
+                webContext.respondWith().redirectToGet(SELECT_ROUTE);
                 return;
             }
 
@@ -733,7 +735,7 @@ public abstract class UserAccountController<I extends Serializable, T extends Ba
     @Routed(value = "/user-accounts/select/:1", methods = HttpMethod.POST)
     public void selectUserAccount(final WebContext webContext, String accountId) {
         String redirectTarget =
-                readLocalGotoTarget(webContext, "main".equals(accountId) ? "/user-accounts/select" : wondergemRoot);
+                readLocalGotoTarget(webContext, "main".equals(accountId) ? SELECT_ROUTE : wondergemRoot);
 
         if ("main".equals(accountId)) {
             if (!isCurrentlySpying(webContext)) {
@@ -782,15 +784,13 @@ public abstract class UserAccountController<I extends Serializable, T extends Ba
 
         Optional<U> user = mixing.getDescriptor(getUserClass()).getMapper().find(getUserClass(), accountId);
         if (user.isEmpty()) {
-            UserContext.get()
-                       .addMessage(Message.error().withTextMessage(NLS.get("UserAccountController.cannotBecomeUser")));
+            UserContext.get().addMessage(Message.error().withTextMessage(NLS.get(CANNOT_BECOME_USER_ERROR)));
             selectUserAccounts(webContext);
             return Optional.empty();
         }
 
         if (!user.get().getUserAccountData().canSelect()) {
-            UserContext.get()
-                       .addMessage(Message.error().withTextMessage(NLS.get("UserAccountController.cannotBecomeUser")));
+            UserContext.get().addMessage(Message.error().withTextMessage(NLS.get(CANNOT_BECOME_USER_ERROR)));
             selectUserAccounts(webContext);
             return Optional.empty();
         }
@@ -800,8 +800,7 @@ public abstract class UserAccountController<I extends Serializable, T extends Ba
         // access rights - right up to the system management level...)
         if (Strings.areEqual(tenants.getTenantUserManager().getSystemTenantId(), user.get().getTenant().getIdAsString())
             && !getUser().hasPermission(PERMISSION_MANAGE_SYSTEM_USERS)) {
-            UserContext.get()
-                       .addMessage(Message.error().withTextMessage(NLS.get("UserAccountController.cannotBecomeUser")));
+            UserContext.get().addMessage(Message.error().withTextMessage(NLS.get(CANNOT_BECOME_USER_ERROR)));
             selectUserAccounts(webContext);
             return Optional.empty();
         }
