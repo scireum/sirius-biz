@@ -333,7 +333,7 @@ public class EditLeases {
                 }
                 transaction.multi();
                 transaction.zremrangeByScore(writesKey(key), "-inf", "(" + now);
-                transaction.zadd(writesKey(key), now + maxWriteDuration.toMillis(), writeId);
+                transaction.zadd(writesKey(key), (double) now + maxWriteDuration.toMillis(), writeId);
                 // The set outlives the latest deadline it contains, so no in-flight write is lost with it.
                 transaction.pexpire(writesKey(key), maxWriteDuration.toMillis());
                 // Discarded if the lease changed hands since WATCH - the write is then rejected like any other.
