@@ -10,6 +10,8 @@ package sirius.biz.tycho.kb.markdown;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import sirius.kernel.SiriusExtension;
 
 import java.util.List;
@@ -308,18 +310,23 @@ class KnowledgeBaseMarkdownRendererTest {
         assertTrue(html.contains("Custom titles override the default heading."));
     }
 
-    @Test
-    void renderDocumentRendersAngleBracketKbaReferenceThroughRefTag() {
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            <kba:VFLEO>        | fa-solid fa-triangle-exclamation
+            <kba:VFLEO#Basics> | fa-solid fa-triangle-exclamation
+            [`foo`](kba:VFLEO) | <i>foo</i>
+            """)
+    void renderDocumentRendersKbaReferencesThroughRefTag(String reference, String expectedHtml) {
         String articleMarkdown = """
                 ## References
                 
-                <kba:VFLEO>
-                """;
+                %s
+                """.formatted(reference);
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
         String html = document.sections().getFirst().html();
         assertTrue(html.contains("class=\"text-danger\""));
-        assertTrue(html.contains("fa-solid fa-triangle-exclamation"));
+        assertTrue(html.contains(expectedHtml));
     }
 
     @Test
@@ -335,34 +342,6 @@ class KnowledgeBaseMarkdownRendererTest {
         assertTrue(html.contains("class=\"text-danger\""));
         assertTrue(html.contains("fa-solid fa-triangle-exclamation"));
         assertTrue(html.contains("<i>Artikel zum Thema X</i>"));
-    }
-
-    @Test
-    void renderDocumentKeepsInlineCodeInCustomKbaReferenceLabel() {
-        String articleMarkdown = """
-                ## References
-                
-                [`foo`](kba:VFLEO)
-                """;
-        KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
-
-        String html = document.sections().getFirst().html();
-        assertTrue(html.contains("class=\"text-danger\""));
-        assertTrue(html.contains("<i>foo</i>"));
-    }
-
-    @Test
-    void renderDocumentRendersAngleBracketKbaReferenceWithAnchorThroughRefTag() {
-        String articleMarkdown = """
-                ## References
-                
-                <kba:VFLEO#Basics>
-                """;
-        KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
-
-        String html = document.sections().getFirst().html();
-        assertTrue(html.contains("class=\"text-danger\""));
-        assertTrue(html.contains("fa-solid fa-triangle-exclamation"));
     }
 
     @Test
