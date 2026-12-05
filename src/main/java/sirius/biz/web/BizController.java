@@ -694,7 +694,7 @@ public class BizController extends BasicController {
      * @return <tt>true</tt> if the URL is local, <tt>false</tt> otherwise
      */
     public static boolean isLocalUrl(@Nullable String url, @Nullable String baseUrl) {
-        if (Strings.isEmpty(url) || url.contains("\\") || url.chars().anyMatch(Character::isISOControl)) {
+        if (url == null || url.isEmpty() || url.contains("\\") || url.chars().anyMatch(Character::isISOControl)) {
             // Browsers treat backslashes like slashes and strip control characters, so a seemingly local path
             // like "/\evil.stuff" or "/\t/evil.stuff" would actually point to a foreign host...
             return false;
@@ -705,8 +705,9 @@ public class BizController extends BasicController {
         }
 
         String authority = Strings.split(baseUrl, "://").getSecond();
-        return Strings.isFilled(authority) && (url.startsWith("https://" + authority + "/")
-                                               || url.startsWith("http://" + authority + "/"));
+        return Strings.isFilled(authority) && (url.startsWith("https://" + authority + "/") || url.startsWith("http://"
+                                                                                                              + authority
+                                                                                                              + "/"));
     }
 
     /**

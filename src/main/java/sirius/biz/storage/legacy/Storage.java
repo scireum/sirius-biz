@@ -229,12 +229,12 @@ public class Storage {
      * @param path the path to cleanup
      * @return the normalized path without \ or // or " "
      */
-    public static String normalizePath(String path) {
-        if (Strings.isEmpty(path)) {
+    public static String normalizePath(@Nullable String path) {
+        if (path == null || path.isEmpty()) {
             return null;
         }
         String normalizedPath = path.trim().replace(" ", "").replace("\\", "/").replaceAll("/+", "/").toLowerCase();
-        if (normalizedPath.length() == 0) {
+        if (normalizedPath.isEmpty()) {
             return null;
         }
         if (!normalizedPath.startsWith("/")) {

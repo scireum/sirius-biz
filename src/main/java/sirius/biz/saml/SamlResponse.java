@@ -136,7 +136,7 @@ public class SamlResponse {
      */
     @Nonnull
     public static String normalizeFingerprint(@Nullable String fingerprint) {
-        if (Strings.isEmpty(fingerprint)) {
+        if (fingerprint == null || fingerprint.isEmpty()) {
             return "";
         }
 

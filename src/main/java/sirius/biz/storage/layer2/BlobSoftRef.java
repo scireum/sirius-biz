@@ -39,10 +39,10 @@ public class BlobSoftRef extends BlobHardRef {
      * @param supportsURL   if <tt>true</tt> a URL can also be used instead of an object key
      */
     public BlobSoftRef(String space, BaseEntityRef.OnDelete deleteHandler, boolean supportsURL) {
-        super(space);
         if (BaseEntityRef.OnDelete.REJECT == deleteHandler) {
             throw new IllegalArgumentException("BlobSoftRef references do not accept REJECT as deleteHandler.");
         }
+        super(space);
         this.deleteHandler = deleteHandler;
         this.supportsURL = supportsURL;
     }

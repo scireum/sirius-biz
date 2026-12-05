@@ -8,7 +8,6 @@
 
 package sirius.biz.analytics.reports;
 
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import sirius.kernel.commons.Json;

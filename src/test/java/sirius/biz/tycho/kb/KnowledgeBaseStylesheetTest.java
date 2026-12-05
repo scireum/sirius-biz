@@ -30,10 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * their effect.
  */
 @ExtendWith(SiriusExtension.class)
-public class KnowledgeBaseStylesheetTest {
+class KnowledgeBaseStylesheetTest {
 
     @Test
-    public void trailingMarginIsResetAlongTheWholeLastChildChain() {
+    void trailingMarginIsResetAlongTheWholeLastChildChain() {
         // A container without bottom padding collapses its last child's margin outwards, so resetting only the
         // outermost element leaves the gap in place for a list of paragraphs or a list nested inside one.
         assertTrue(css.contains(".kb-section > .card-body > *:last-child {"), css);
@@ -41,7 +41,7 @@ public class KnowledgeBaseStylesheetTest {
     }
 
     @Test
-    public void nestedSectionOverridesTheImportantSpacingUtility() {
+    void nestedSectionOverridesTheImportantSpacingUtility() {
         // A hint box closing a section carries Bootstrap's "mb-4", which is declared "!important" and therefore
         // survives a plain reset.
         assertTrue(css.replaceAll("\\s+", " ")

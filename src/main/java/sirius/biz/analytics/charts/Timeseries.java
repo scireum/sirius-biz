@@ -184,6 +184,8 @@ public class Timeseries {
      *
      * @return a list of labels describing this series
      */
+    @SuppressWarnings("java:S6204")
+    @Explain("Public API of a deprecated class, callers might rely on being able to modify the returned list")
     public List<String> getLabels() {
         return intervals.stream().map(Interval::getStart).map(this::formatTimestamp).collect(Collectors.toList());
     }
@@ -224,6 +226,6 @@ public class Timeseries {
                               intervals.stream()
                                        .map(interval -> new Interval(modifier.apply(interval.getStart()),
                                                                      modifier.apply(interval.getEnd())))
-                                       .collect(Collectors.toList()));
+                                       .toList());
     }
 }

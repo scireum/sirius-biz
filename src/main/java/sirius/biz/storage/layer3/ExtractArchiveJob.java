@@ -145,7 +145,9 @@ public class ExtractArchiveJob extends SimpleBatchProcessJobFactory {
                 }
                 handleExtractedFile(file, process, overrideMode, targetDirectory, flattenDirs);
             });
-            if (processes.fetchProcessForUser(process.getProcessId()).orElse(null).getCanceled() == null) {
+            if (processes.fetchProcessForUser(process.getProcessId())
+                         .filter(fetchedProcess -> fetchedProcess.getCanceled() == null)
+                         .isPresent()) {
                 process.forceUpdateState(NLS.get("ExtractArchiveJob.completed"));
             }
         } catch (Exception exception) {
@@ -240,7 +242,9 @@ public class ExtractArchiveJob extends SimpleBatchProcessJobFactory {
     protected void computePresetFor(@Nonnull QueryString queryString,
                                     @Nullable Object targetObject,
                                     Map<String, Object> preset) {
-        preset.put(fetchOrCreateSourceParameter().getName(), ((VirtualFile) targetObject).path());
+        if (targetObject instanceof VirtualFile virtualFile) {
+            preset.put(fetchOrCreateSourceParameter().getName(), virtualFile.path());
+        }
     }
 
     @Override

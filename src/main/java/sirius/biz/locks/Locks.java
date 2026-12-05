@@ -130,7 +130,7 @@ public class Locks implements MetricProvider {
                                                                   Owner thread of lock: %s""",
                                                           lockName,
                                                           Thread.currentThread(),
-                                                          liveThreadsById.get(localLockInfo.getFirst())));
+                                                          findOwnerThread(localLockInfo, liveThreadsById)));
         }
         return () -> transferLockToCurrentThread(lockName, currentThreadId);
     }
@@ -154,10 +154,26 @@ public class Locks implements MetricProvider {
                                                           lockName,
                                                           currentThread,
                                                           liveThreadsById.get(ownerThreadId),
-                                                          liveThreadsById.get(localLockInfo.getFirst())));
+                                                          findOwnerThread(localLockInfo, liveThreadsById)));
         }
 
         localLockInfo.setFirst(currentThreadId);
+    }
+
+    /**
+     * Determines the thread which currently holds the given local lock, for error reporting.
+     *
+     * @param localLockInfo   the local lock info, which is <tt>null</tt> if the lock isn't held locally
+     * @param liveThreadsById all live threads by their id
+     * @return the owner thread or <tt>null</tt> if the lock isn't held locally or the owner is no longer alive
+     */
+    @Nullable
+    private static Thread findOwnerThread(@Nullable Tuple<Long, AtomicInteger> localLockInfo,
+                                          Map<Long, Thread> liveThreadsById) {
+        if (localLockInfo == null) {
+            return null;
+        }
+        return liveThreadsById.get(localLockInfo.getFirst());
     }
 
     @Nonnull

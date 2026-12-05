@@ -743,7 +743,7 @@ public abstract class VirtualFile extends Composable implements Comparable<Virtu
      * @return <tt>true</tt> if the name can be passed to an uplink, <tt>false</tt> otherwise
      */
     private static boolean isPlainName(@Nullable String name) {
-        if (Strings.isEmpty(name)) {
+        if (name == null || name.isEmpty()) {
             return false;
         }
 

@@ -55,6 +55,8 @@ public class VirtualFileSystemController extends BizController {
 
     private static final String PARENT_DIR = "..";
 
+    private static final String UNKNOWN_PATH_ERROR = "VFSController.unknownPath";
+
     /**
      * Names the variant which uses the {@link sirius.biz.storage.layer2.variants.IdentityConverter}.
      * <p>
@@ -136,7 +138,7 @@ public class VirtualFileSystemController extends BizController {
         try {
             return vfs.resolve(path);
         } catch (IllegalArgumentException _) {
-            throw Exceptions.createHandled().withNLSKey("VFSController.unknownPath").set("path", path).handle();
+            throw Exceptions.createHandled().withNLSKey(UNKNOWN_PATH_ERROR).set("path", path).handle();
         }
     }
 
@@ -153,7 +155,7 @@ public class VirtualFileSystemController extends BizController {
         try {
             return directory.resolve(path);
         } catch (IllegalArgumentException _) {
-            throw Exceptions.createHandled().withNLSKey("VFSController.unknownPath").set("path", path).handle();
+            throw Exceptions.createHandled().withNLSKey(UNKNOWN_PATH_ERROR).set("path", path).handle();
         }
     }
 
@@ -174,9 +176,7 @@ public class VirtualFileSystemController extends BizController {
         if (!file.exists()) {
             UserContext.get()
                        .addMessage(Message.error()
-                                          .withTextMessage(NLS.fmtr("VFSController.unknownPath")
-                                                              .set("path", path)
-                                                              .format()));
+                                          .withTextMessage(NLS.fmtr(UNKNOWN_PATH_ERROR).set("path", path).format()));
 
             while (file != null && !file.exists()) {
                 file = file.parent();

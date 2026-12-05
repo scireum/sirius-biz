@@ -9,6 +9,7 @@
 package sirius.biz.storage.layer2;
 
 import sirius.db.KeyGenerator;
+import sirius.kernel.commons.Explain;
 import sirius.kernel.di.std.Part;
 import sirius.kernel.health.Exceptions;
 
@@ -83,6 +84,8 @@ public class BlobDuplicator {
     @SuppressWarnings("unchecked")
     public Blob execute() {
         Blob newBlob = blobStorage.getSpace(storageSpace).createTemporaryBlob(blob.getTenantId());
+        @SuppressWarnings("java:S3740")
+        @Explain("The raw space type is required to pass the plain Blob to updateBlob and createVariant")
         BasicBlobStorageSpace space = (BasicBlobStorageSpace) newBlob.getStorageSpace();
         try {
             String newKey = keyGenerator.generateId();

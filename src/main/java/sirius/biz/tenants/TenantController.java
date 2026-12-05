@@ -379,6 +379,11 @@ public abstract class TenantController<I extends Serializable, T extends BaseEnt
 
     /**
      * Renders a confirmation page for selecting the given tenant.
+     * <p>
+     * Passing <tt>main</tt> or the id of the original tenant asks to switch back to it.
+     *
+     * @param webContext the current request
+     * @param tenantId   the id of the tenant to switch to
      */
     @LoginRequired
     @Routed(value = "/tenants/select/:1", methods = HttpMethod.GET)

@@ -8,7 +8,6 @@
 
 package sirius.biz.util;
 
-import tools.jackson.databind.JsonNode;
 import sirius.biz.cluster.InterconnectClusterManager;
 import sirius.biz.jobs.StandardCategories;
 import sirius.biz.jobs.batch.SimpleBatchProcessJobFactory;

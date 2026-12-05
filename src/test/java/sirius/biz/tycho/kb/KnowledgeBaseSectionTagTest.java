@@ -20,10 +20,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Verifies the markup contract of the {@code k:section} tag which the knowledge base stylesheet relies on.
  */
 @ExtendWith(SiriusExtension.class)
-public class KnowledgeBaseSectionTagTest {
+class KnowledgeBaseSectionTagTest {
 
     @Test
-    public void sectionCarriesTheKnowledgeBaseClass() throws Exception {
+    void sectionCarriesTheKnowledgeBaseClass() throws Exception {
         String html = render();
 
         // "kb-section" is what scopes kb.scss to knowledge base cards; without it the stylesheet would either miss
@@ -32,7 +32,7 @@ public class KnowledgeBaseSectionTagTest {
     }
 
     @Test
-    public void sectionKeepsItsBodyAsADirectChildOfTheCardBody() throws Exception {
+    void sectionKeepsItsBodyAsADirectChildOfTheCardBody() throws Exception {
         String html = render();
 
         // The stylesheet addresses the trailing element with a direct-child selector, so an additional wrapper

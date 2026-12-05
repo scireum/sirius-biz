@@ -63,6 +63,9 @@ class BridgeFileSystemView implements FileSystemView {
         String[] pathElements = path.split(PATH_SEPARATOR);
         for (int i = 0; i < pathElements.length; i++) {
             String pathElement = pathElements[i];
+            if (".".equals(pathElement)) {
+                continue;
+            }
             VirtualFile child = resolveSpecialFiles(pathElement, result);
             if (child != null) {
                 result = child;
@@ -99,10 +102,6 @@ class BridgeFileSystemView implements FileSystemView {
 
         if ("~".equals(pathElement)) {
             return root;
-        }
-
-        if (".".equals(pathElement)) {
-            return current;
         }
 
         return null;

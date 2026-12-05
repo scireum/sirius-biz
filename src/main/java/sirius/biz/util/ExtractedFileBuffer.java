@@ -74,7 +74,7 @@ class ExtractedFileBuffer {
         }
         try {
             return new FileInputStream(buffer.getFile());
-        } catch (FileNotFoundException exception) {
+        } catch (FileNotFoundException _) {
             throw Exceptions.createHandled().withSystemErrorMessage("No file found inside buffer").handle();
         }
     }

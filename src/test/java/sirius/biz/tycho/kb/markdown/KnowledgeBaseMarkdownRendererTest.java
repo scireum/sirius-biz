@@ -10,6 +10,8 @@ package sirius.biz.tycho.kb.markdown;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import sirius.kernel.SiriusExtension;
 
 import java.util.List;
@@ -17,14 +19,17 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /// Tests the [KnowledgeBaseMarkdownRenderer] and verifies that markdown articles are correctly rendered.
+///
+/// References to articles use the code `UNKNOWN`, which names no article (codes are five characters by convention).
+/// Therefore, they render as unresolved regardless of whether another test has already filled the knowledge base.
 @ExtendWith(SiriusExtension.class)
-public class KnowledgeBaseMarkdownRendererTest {
+class KnowledgeBaseMarkdownRendererTest {
 
     private final KnowledgeBaseMarkdownRenderer renderer = new KnowledgeBaseMarkdownRenderer();
     private static final String ARTICLE_PATH = "/kb/en/admin/markdown-QMDKB.md";
 
     @Test
-    public void parseArticleMapsFrontmatterToKbMetadata() {
+    void parseArticleMapsFrontmatterToKbMetadata() {
         KnowledgeBaseMarkdownArticle article = createArticle("Intro");
 
         assertEquals("QMDKB", article.articleId());
@@ -40,7 +45,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentBuildsSectionsAnchorsAndHtml() {
+    void renderDocumentBuildsSectionsAnchorsAndHtml() {
         String articleMarkdown = """
                 Intro paragraph with a [link](https://example.com).
                 
@@ -74,7 +79,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentTurnsStandaloneMarkdownImagesIntoPreviewImages() {
+    void renderDocumentTurnsStandaloneMarkdownImagesIntoPreviewImages() {
         String articleMarkdown = """
                 ## Images
                 
@@ -93,7 +98,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentRendersFencedCodeBlocksThroughCodeTag() {
+    void renderDocumentRendersFencedCodeBlocksThroughCodeTag() {
         String articleMarkdown = """
                 ## Code
                 
@@ -113,7 +118,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentRendersTextFencedCodeBlocksAsPlainText() {
+    void renderDocumentRendersTextFencedCodeBlocksAsPlainText() {
         String articleMarkdown = """
                 ## Template
                 
@@ -128,7 +133,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentEscapesMermaidFencedCodeBlocks() {
+    void renderDocumentEscapesMermaidFencedCodeBlocks() {
         String articleMarkdown = """
                 ## Diagram
                 
@@ -146,7 +151,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentRendersInlineCodeAndLinksThroughTagliatelleTags() {
+    void renderDocumentRendersInlineCodeAndLinksThroughTagliatelleTags() {
         String articleMarkdown = """
                 ## Inline Elements
                 
@@ -163,7 +168,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentDoesNotCreateEmptySectionForFrontmatterOnlyArticles() {
+    void renderDocumentDoesNotCreateEmptySectionForFrontmatterOnlyArticles() {
         String articleMarkdown = "";
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
@@ -172,7 +177,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void documentExposesOnlyHeadedSectionsForTableOfContents() {
+    void documentExposesOnlyHeadedSectionsForTableOfContents() {
         String articleMarkdown = """
                 Intro paragraph.
                 
@@ -194,7 +199,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentTurnsMarkdownTablesIntoKbStyledTables() {
+    void renderDocumentTurnsMarkdownTablesIntoKbStyledTables() {
         String articleMarkdown = """
                 ## Response Codes
                 
@@ -215,7 +220,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentTurnsNoteAlertsIntoInfoStyledSections() {
+    void renderDocumentTurnsNoteAlertsIntoInfoStyledSections() {
         String articleMarkdown = """
                 ## Alerts
                 
@@ -233,7 +238,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentTurnsWarningAlertsIntoWarnStyledSections() {
+    void renderDocumentTurnsWarningAlertsIntoWarnStyledSections() {
         String articleMarkdown = """
                 ## Alerts
                 
@@ -251,7 +256,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentLeavesNormalBlockquotesUntouched() {
+    void renderDocumentLeavesNormalBlockquotesUntouched() {
         String articleMarkdown = """
                 ## Quotes
                 
@@ -266,7 +271,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentKeepsNestedMarkdownInsideAlerts() {
+    void renderDocumentKeepsNestedMarkdownInsideAlerts() {
         String articleMarkdown = """
                 ## Alerts
                 
@@ -288,7 +293,7 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentUsesCustomAlertTitleWithInlineFormatting() {
+    void renderDocumentUsesCustomAlertTitleWithInlineFormatting() {
         String articleMarkdown = """
                 ## Alerts
                 
@@ -308,26 +313,31 @@ public class KnowledgeBaseMarkdownRendererTest {
         assertTrue(html.contains("Custom titles override the default heading."));
     }
 
-    @Test
-    public void renderDocumentRendersAngleBracketKbaReferenceThroughRefTag() {
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            <kba:UNKNOWN>          | fa-solid fa-triangle-exclamation
+            <kba:UNKNOWN#Basics>   | fa-solid fa-triangle-exclamation
+            [`foo`](kba:UNKNOWN)   | <i>foo</i>
+            """)
+    void renderDocumentRendersKbaReferencesThroughRefTag(String reference, String expectedHtml) {
         String articleMarkdown = """
                 ## References
                 
-                <kba:VFLEO>
-                """;
+                %s
+                """.formatted(reference);
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
         String html = document.sections().getFirst().html();
         assertTrue(html.contains("class=\"text-danger\""));
-        assertTrue(html.contains("fa-solid fa-triangle-exclamation"));
+        assertTrue(html.contains(expectedHtml));
     }
 
     @Test
-    public void renderDocumentRendersMarkdownKbaReferenceWithCustomLabelThroughRefTag() {
+    void renderDocumentRendersMarkdownKbaReferenceWithCustomLabelThroughRefTag() {
         String articleMarkdown = """
                 ## References
                 
-                [Artikel zum Thema X](kba:VFLEO#Basics)
+                [Artikel zum Thema X](kba:UNKNOWN#Basics)
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
@@ -338,39 +348,11 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentKeepsInlineCodeInCustomKbaReferenceLabel() {
+    void renderDocumentShowsWarningStyleForUnresolvedKbaReferenceWithCustomLabel() {
         String articleMarkdown = """
                 ## References
                 
-                [`foo`](kba:VFLEO)
-                """;
-        KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
-
-        String html = document.sections().getFirst().html();
-        assertTrue(html.contains("class=\"text-danger\""));
-        assertTrue(html.contains("<i>foo</i>"));
-    }
-
-    @Test
-    public void renderDocumentRendersAngleBracketKbaReferenceWithAnchorThroughRefTag() {
-        String articleMarkdown = """
-                ## References
-                
-                <kba:VFLEO#Basics>
-                """;
-        KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
-
-        String html = document.sections().getFirst().html();
-        assertTrue(html.contains("class=\"text-danger\""));
-        assertTrue(html.contains("fa-solid fa-triangle-exclamation"));
-    }
-
-    @Test
-    public void renderDocumentShowsWarningStyleForUnresolvedKbaReferenceWithCustomLabel() {
-        String articleMarkdown = """
-                ## References
-                
-                [Einleitung im Artikel zum Thema X](kba:VFLEO#Basics)
+                [Einleitung im Artikel zum Thema X](kba:UNKNOWN#Basics)
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
@@ -382,11 +364,11 @@ public class KnowledgeBaseMarkdownRendererTest {
     }
 
     @Test
-    public void renderDocumentEscapesCustomKbaReferenceLabelBeforeCallingRefTag() {
+    void renderDocumentEscapesCustomKbaReferenceLabelBeforeCallingRefTag() {
         String articleMarkdown = """
                 ## References
                 
-                [<script>alert('x')</script>](kba:VFLEO)
+                [<script>alert('x')</script>](kba:UNKNOWN)
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 

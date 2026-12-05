@@ -45,6 +45,8 @@ public abstract class SchedulerController<J extends BaseEntity<?> & SchedulerEnt
 
     public static final String PERMISSION_MANAGE_SCHEDULER = "permission-manage-scheduler";
 
+    private static final String SCHEDULER_ROUTE = "/jobs/scheduler";
+
     @Part
     private Jobs jobs;
 
@@ -108,11 +110,10 @@ public abstract class SchedulerController<J extends BaseEntity<?> & SchedulerEnt
             return;
         }
 
-        boolean requestHandled =
-                prepareSave(webContext).withAfterSaveURI("/jobs/scheduler").withPreSaveHandler(isNew -> {
-                    loadUser(webContext, entry);
-                    entry.getJobConfigData().loadFromContext(webContext);
-                }).saveEntity(entry);
+        boolean requestHandled = prepareSave(webContext).withAfterSaveURI(SCHEDULER_ROUTE).withPreSaveHandler(isNew -> {
+            loadUser(webContext, entry);
+            entry.getJobConfigData().loadFromContext(webContext);
+        }).saveEntity(entry);
 
         if (!requestHandled) {
             validate(entry);
@@ -197,7 +198,7 @@ public abstract class SchedulerController<J extends BaseEntity<?> & SchedulerEnt
                                               .withTextMessage(NLS.fmtr("JobsController.unknownJob")
                                                                   .set("jobType", jobName)
                                                                   .format()));
-                webContext.respondWith().redirectToGet("/jobs/scheduler");
+                webContext.respondWith().redirectToGet(SCHEDULER_ROUTE);
                 return true;
             } else if (webContext.hasParameter("job") && webContext.isPostRequest()) {
                 entry.getJobConfigData().setJob(webContext.get("job").asString());
@@ -226,7 +227,7 @@ public abstract class SchedulerController<J extends BaseEntity<?> & SchedulerEnt
     @Routed("/jobs/scheduler/entry/:1/delete")
     public void deleteEntry(WebContext webContext, String entryId) {
         deleteEntity(webContext, getEntryType(), entryId);
-        webContext.respondWith().redirectToGet("/jobs/scheduler");
+        webContext.respondWith().redirectToGet(SCHEDULER_ROUTE);
     }
 
     /**

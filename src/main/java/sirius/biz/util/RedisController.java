@@ -86,21 +86,25 @@ public class RedisController extends BizController {
     }
 
     private void renderResult(Object result, String offset, StringBuilder resultBuilder) {
-        if (result instanceof List<?> results) {
-            for (int i = 0; i < results.size(); i++) {
-                if (i > 0) {
-                    resultBuilder.append(offset);
+        switch (result) {
+            case List<?> results -> {
+                for (int i = 0; i < results.size(); i++) {
+                    if (i > 0) {
+                        resultBuilder.append(offset);
+                    }
+                    resultBuilder.append(Strings.apply("%2d", i + 1));
+                    resultBuilder.append(") ");
+                    renderResult(results.get(i), offset + "    ", resultBuilder);
                 }
-                resultBuilder.append(Strings.apply("%2d", i + 1));
-                resultBuilder.append(") ");
-                renderResult(results.get(i), offset + "    ", resultBuilder);
             }
-        } else if (result instanceof byte[] byteArray) {
-            resultBuilder.append(SafeEncoder.encode(byteArray));
-            resultBuilder.append("\n");
-        } else {
-            resultBuilder.append(NLS.toUserString(result));
-            resultBuilder.append("\n");
+            case byte[] byteArray -> {
+                resultBuilder.append(SafeEncoder.encode(byteArray));
+                resultBuilder.append("\n");
+            }
+            case null, default -> {
+                resultBuilder.append(NLS.toUserString(result));
+                resultBuilder.append("\n");
+            }
         }
     }
 }

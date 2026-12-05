@@ -13,6 +13,7 @@ import sirius.biz.tenants.Tenant;
 import sirius.biz.tenants.jdbc.SQLTenant;
 import sirius.biz.tenants.jdbc.SQLTenants;
 import sirius.db.jdbc.OMA;
+import sirius.kernel.commons.Explain;
 import sirius.kernel.di.std.ConfigValue;
 import sirius.kernel.di.std.Part;
 import sirius.kernel.di.std.Register;
@@ -32,6 +33,7 @@ import java.util.stream.Collectors;
 
 /**
  * Small helper class to access and create {@link VersionedFile versioned files}.
+ *
  * @deprecated use the new storage APIs
  */
 @Deprecated
@@ -118,6 +120,8 @@ public class VersionedFiles {
      * @param file the {@link VersionedFile} holding the content
      * @return a list of strings where each holds line of the file content
      */
+    @SuppressWarnings("java:S6204")
+    @Explain("Public API of a deprecated class, callers might modify the list returned for non-empty files")
     public List<String> getContent(VersionedFile file) {
         if (file.getStoredFile().isEmpty()) {
             return Collections.emptyList();

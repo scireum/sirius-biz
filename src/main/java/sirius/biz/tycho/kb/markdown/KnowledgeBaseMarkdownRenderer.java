@@ -160,7 +160,8 @@ public class KnowledgeBaseMarkdownRenderer {
     }
 
     private String createAnchor(String heading, Map<String, Integer> knownAnchors) {
-        String normalized = heading.toLowerCase(Locale.ENGLISH).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
+        String normalized =
+                heading.toLowerCase(Locale.ENGLISH).replaceAll("[^a-z0-9]+", "-").replaceAll("(?:^-)|(?:-$)", "");
         if (Strings.isEmpty(normalized)) {
             normalized = "section";
         }
