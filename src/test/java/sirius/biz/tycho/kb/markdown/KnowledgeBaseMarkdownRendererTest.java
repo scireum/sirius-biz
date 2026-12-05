@@ -308,12 +308,14 @@ public class KnowledgeBaseMarkdownRendererTest {
         assertTrue(html.contains("Custom titles override the default heading."));
     }
 
+    // The reference tests below use ZZZZZ, a code no article has, so that the reference stays unresolved no matter
+    // whether the article index was filled by an earlier test or by the end-of-day synchronization.
     @Test
     public void renderDocumentRendersAngleBracketKbaReferenceThroughRefTag() {
         String articleMarkdown = """
                 ## References
                 
-                <kba:VFLEO>
+                <kba:ZZZZZ>
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
@@ -327,7 +329,7 @@ public class KnowledgeBaseMarkdownRendererTest {
         String articleMarkdown = """
                 ## References
                 
-                [Artikel zum Thema X](kba:VFLEO#Basics)
+                [Artikel zum Thema X](kba:ZZZZZ#Basics)
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
@@ -342,7 +344,7 @@ public class KnowledgeBaseMarkdownRendererTest {
         String articleMarkdown = """
                 ## References
                 
-                [`foo`](kba:VFLEO)
+                [`foo`](kba:ZZZZZ)
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
@@ -356,7 +358,7 @@ public class KnowledgeBaseMarkdownRendererTest {
         String articleMarkdown = """
                 ## References
                 
-                <kba:VFLEO#Basics>
+                <kba:ZZZZZ#Basics>
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
@@ -370,7 +372,7 @@ public class KnowledgeBaseMarkdownRendererTest {
         String articleMarkdown = """
                 ## References
                 
-                [Einleitung im Artikel zum Thema X](kba:VFLEO#Basics)
+                [Einleitung im Artikel zum Thema X](kba:ZZZZZ#Basics)
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
@@ -386,7 +388,7 @@ public class KnowledgeBaseMarkdownRendererTest {
         String articleMarkdown = """
                 ## References
                 
-                [<script>alert('x')</script>](kba:VFLEO)
+                [<script>alert('x')</script>](kba:ZZZZZ)
                 """;
         KnowledgeBaseMarkdownDocument document = renderer.renderDocument(createArticle(articleMarkdown));
 
